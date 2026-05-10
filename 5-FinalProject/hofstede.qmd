@@ -1,0 +1,447 @@
+---
+title: "Hofst"
+format: html
+---
+
+```{python setup}
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Load data
+hof = pd.read_csv("/home/snsc/code files/26sp-csds133-ejw/5-FinalProject/6-dimensions-for-website-2015-08-16.csv")
+
+socmed = pd.read_csv("/home/snsc/code files/26sp-csds133-ejw/5-FinalProject/Students Social Media Addiction.csv")
+
+# Print all rows
+pd.set_option('display.max_rows', None)
+
+```
+
+```{python cleaning}
+# --------- Clean the data
+
+#Create a set of the countries (for both dataframes)
+countries1 = set(hof["Country"].dropna().str.strip())
+countries2 = set(socmed["Country"].dropna().str.strip())
+
+# List of countries only in either dataframe
+only_in_hof = countries1 - countries2
+only_in_socmed = countries2 - countries1
+
+#print("Only in hof:", only_in_hof)
+#print("Only in socmed: ", only_in_socmed)
+
+# How many countries are only in hof (how many are dropped)
+#print("Only in hof: ", len(only_in_hof))
+
+# Remove countries from hof with < 15 socmed responses:
+# Get counts of data points per Country
+dfCounts = socmed["Country"].value_counts()
+# Index of valid Countries (has > 15 data points)   
+validCountries = dfCounts[dfCounts > 15].index
+# Filter df so that only rows with a Country in validCountries is included
+socmed = socmed[socmed["Country"].isin(validCountries)]
+
+# Remove countries from hof so that it only contains countries found in socmed
+hof = hof[hof["Country"].isin(socmed["Country"])]
+
+# Drop irrelevant columns
+hof = hof.drop(columns = ["ctr", "pdi", "mas", "uai", "ltowvs"])
+
+# Make new dataframe of relevant columns from socmed
+socmed_clean = socmed.drop(columns = ["Age", "Gender", "Academic_Level", "Avg_Daily_Usage_Hours", "Most_Used_Platform", "Affects_Academic_Performance", "Relationship_Status"])
+
+print(socmed_clean)
+
+# The remaining countries don't have any null values in idv and ivr
+
+# Separate rows with null idv/ivr in another df
+#na_idv  = hof[hof["idv"].isnull()]
+#na_ivr  = hof[hof["ivr"].isnull()]
+
+# Number of rows with null idv/ivr
+#na_idv.count()
+#na_ivr.count()
+ 
+
+```
+
+```{python analysis}
+#----------- Compute Pearson r correlation values for sleep vs mental/social health
+
+# Compute correlation (r) values, per country
+corr_sleep_mental = socmed_clean.groupby("Country")[["Sleep_Hours_Per_Night", "Mental_Health_Score"]].corr().iloc[0::2, -1]
+corr_sleep_social = socmed_clean.groupby("Country")[["Sleep_Hours_Per_Night", "Conflicts_Over_Social_Media"]].corr().iloc[0::2, -1]
+corr_addiction_mental = socmed_clean.groupby("Country")[["Addicted_Score", "Mental_Health_Score"]].corr().iloc[0::2, -1]
+corr_addiction_social = socmed_clean.groupby("Country")[["Addicted_Score", "Conflicts_Over_Social_Media"]].corr().iloc[0::2, -1]
+
+# Get Country
+corr_sleep_mental_countries = corr_sleep_mental.index.get_level_values(0).tolist()
+corr_sleep_social_countries = corr_sleep_social.index.get_level_values(0).tolist()
+corr_addiction_mental_countries = corr_addiction_mental.index.get_level_values(0).tolist()
+corr_addiction_social_countries = corr_addiction_social.index.get_level_values(0).tolist()
+
+# Get values
+corr_sleep_mental_values = corr_sleep_mental.values.tolist()
+corr_sleep_social_values = corr_sleep_social.values.tolist()
+corr_addiction_mental_values = corr_addiction_mental.values.tolist()
+corr_addiction_social_values = corr_addiction_social.values.tolist()
+
+# Turn into a dataframe, rather than a groupby object
+data1 = {"Country": corr_sleep_mental_countries, "Correlation": corr_sleep_mental_values}
+data2 = {"Country": corr_sleep_social_countries, "Correlation": corr_sleep_social_values}
+data3 = {"Country": corr_addiction_mental_countries, "Correlation": corr_addiction_mental_values}
+data4 = {"Country": corr_addiction_social_countries, "Correlation": corr_addiction_social_values}
+df_sleep_mental = pd.DataFrame(data1)
+df_sleep_social = pd.DataFrame(data2)
+df_addiction_mental = pd.DataFrame(data3)
+df_addiction_social = pd.DataFrame(data4)
+
+# Merge dataframes into one
+df_sleep = pd.merge(df_sleep_mental, df_sleep_social, on="Country", how="left")
+df_addiction = pd.merge(df_addiction_mental, df_addiction_social, on="Country", how="left")
+df_socmed = pd.merge(df_sleep, df_addiction, on="Country", how="left")
+df_all = pd.merge(df_socmed, hof, on="Country", how="left")
+
+# Rename cols
+df_all = df_all.rename(columns={"Correlation_x_x": "Correlation_Sleep_Mental_Health", "Correlation_y_x": "Correlation_Sleep_Conflicts", "Correlation_x_y": "Correlation_Addiction_Mental_Health", "Correlation_y_y": "Correlation_Addiction_Conflicts"})
+#print(df_all)
+```
+
+```{python plotting}
+#------------ Plot setup
+y = np.arange(len(df_all))  # Countries
+h = 0.8  # bar thickness
+palette = sns.color_palette("coolwarm", len(df_all))
+palette2 = sns.color_palette("crest", len(df_all))
+
+# #df with shared countries (so there's no NA)
+df_shared = df_all.dropna()
+
+# #----------- Sleep variable
+# # Sleep vs Mental health
+# df_all = df_all.sort_values("Correlation_Sleep_Mental_Health")
+# fig1, ax1 = plt.subplots()
+
+# ax1.set_yticks(y)
+# ax1.set_yticklabels(df_all["Country"])
+# ax1.barh(y, df_all["Correlation_Sleep_Mental_Health"], height=h, color=palette)
+# ax1.set_title("Correlation between Sleep and Mental Health by Country")
+# ax1.set_xlabel("Correlation")
+# ax1.set_xlim(-1, 1)
+# ax1.grid(axis = "x", alpha = 0.5)
+
+# # Sleep vs Conflicts
+# df_all = df_all.sort_values("Correlation_Sleep_Conflicts")
+# fig2, ax2 = plt.subplots()
+
+# ax2.set_yticks(y)
+# ax2.set_yticklabels(df_all["Country"])
+# ax2.barh(y, df_all["Correlation_Sleep_Conflicts"], height=h, color=palette)
+# ax2.set_title("Correlation between Sleep and Conflicts Over Social Media by Country")
+# ax2.set_xlabel("Correlation")
+# ax2.set_xlim(-1,1)
+# ax2.grid(axis = "x", alpha = 0.5)
+
+# # Addiction vs Mental Health
+# df_all = df_all.sort_values("Correlation_Addiction_Mental_Health")
+# fig3, ax3 = plt.subplots()
+
+# ax3.set_yticks(y)
+# ax3.set_yticklabels(df_all["Country"])
+# ax3.barh(y, df_all["Correlation_Addiction_Mental_Health"], height=h, color=palette)
+# ax3.set_title("Correlation between Addiction and Mental Health by Country")
+# ax3.set_xlabel("Correlation")
+# ax3.set_xlim(-1,1)
+# ax3.grid(axis = "x", alpha = 0.5)
+
+# # Addiction vs Conflicts
+# df_all = df_all.sort_values("Correlation_Addiction_Conflicts")
+# fig4, ax4 = plt.subplots()
+
+# ax4.set_yticks(y)
+# ax4.set_yticklabels(df_all["Country"])
+# ax4.barh(y, df_all["Correlation_Addiction_Conflicts"], height=h, color=palette)
+# ax4.set_title("Correlation between Addiction and Conflicts Over Social Media by Country")
+# ax4.set_xlabel("Correlation")
+# ax4.set_xlim(-1,1)
+# ax4.grid(axis = "x", alpha = 0.5)
+
+
+#----------- Hof
+#r add/mental, IDV
+# x = df_shared["idv"].values
+# y = df_shared["Correlation_Addiction_Mental_Health"].values
+
+# m, b = np.polyfit(x, y, 1)
+# plt.scatter(x,y)
+# plt.plot(x, m*x + b, color = "red")
+
+# # Labels and title
+# plt.xlabel("Individualism vs Collectivism")
+# plt.ylabel("r (Addiction Level vs Mental Health Score)")
+# plt.title("Correlation of Addiction & Mental Health with IDV")
+# plt.grid(alpha = 0.5)
+
+# plt.show()
+
+# # r add/conflicts, IDV
+# x = df_shared["idv"].values
+# y = df_shared["Correlation_Addiction_Conflicts"].values
+
+# m, b = np.polyfit(x, y, 1)
+# plt.scatter(x,y)
+# plt.plot(x, m*x + b, color = "red")
+
+# # Labels and title
+# plt.xlabel("Individualism vs Collectivism")
+# plt.ylabel("r (Addiction Level vs Conflicts Over Social Media)")
+# plt.title("Correlation of Addiction & Conflicts with IDV")
+# plt.grid(alpha = 0.5)
+
+# plt.show()
+
+# # r sleep/mental, IDV
+# x = df_shared["idv"].values
+# y = df_shared["Correlation_Sleep_Mental_Health"].values
+
+# m, b = np.polyfit(x, y, 1)
+# plt.scatter(x,y)
+# plt.plot(x, m*x + b, color = "red")
+
+# # Labels and title
+# plt.xlabel("Individualism vs Collectivism")
+# plt.ylabel("r (Hours of Sleep vs Mental Health Score)")
+# plt.title("Correlation of Sleep & Mental Health with IDV")
+# plt.grid(alpha = 0.5)
+
+# plt.show()
+
+# # r sleep/conflicts, IDV
+# x = df_shared["idv"].values
+# y = df_shared["Correlation_Sleep_Conflicts"].values
+
+# m, b = np.polyfit(x, y, 1)
+# plt.scatter(x,y)
+# plt.plot(x, m*x + b, color = "red")
+
+# # Labels and title
+# plt.xlabel("Individualism vs Collectivism")
+# plt.ylabel("r (Hours of Sleep vs Conflicts Over Social Media)")
+# plt.title("Correlation of Sleep & Conflicts with IDV")
+# plt.grid(alpha = 0.5)
+
+# plt.show()
+
+# # #---------------IVR
+# # r add/mental, IVR
+# x = df_shared["ivr"].values
+# y = df_shared["Correlation_Addiction_Mental_Health"].values
+
+# m, b = np.polyfit(x, y, 1)
+
+# plt.scatter(x,y)
+# plt.plot(x, m*x + b, color = "red")
+
+# # Labels and title
+# plt.xlabel("Indulgence vs Restraint")
+# plt.ylabel("r (Addiction Level vs Mental Health Score)")
+# plt.title("Correlation of Addiction & Mental Health with IVR")
+# plt.grid(alpha = 0.5)
+
+# plt.show()
+
+# # r add/conflicts, ivr
+# x = df_shared["ivr"].values
+# y = df_shared["Correlation_Addiction_Conflicts"].values
+
+# m, b = np.polyfit(x, y, 1)
+
+# plt.scatter(x,y)
+# plt.plot(x, m*x + b, color = "red")
+
+# # Labels and title
+# plt.xlabel("Indulgence vs Restraint")
+# plt.ylabel("r (Addiction Level vs Conflicts Over Social Media)")
+# plt.title("Correlation of Addiction & Conflicts with IVR")
+# plt.grid(alpha = 0.5)
+
+# plt.show()
+
+# # r sleep/mental, IVR
+# x = df_shared["ivr"].values
+# y = df_shared["Correlation_Sleep_Mental_Health"].values
+
+# m, b = np.polyfit(x, y, 1)
+
+# plt.scatter(x,y)
+# plt.plot(x, m*x + b, color = "red")
+
+# # Labels and title
+# plt.xlabel("Indulgence vs Restraint")
+# plt.ylabel("r (Hours of Sleep vs Mental Health Score)")
+# plt.title("Correlation of Sleep & Mental Health with IVR")
+# plt.grid(alpha = 0.5)
+
+# plt.show()
+
+# # r sleep/conflicts, IVR
+# x = df_shared["ivr"].values
+# y = df_shared["Correlation_Sleep_Conflicts"].values
+
+# m, b = np.polyfit(x, y, 1)
+
+# plt.scatter(x,y)
+# plt.plot(x, m*x + b, color = "red")
+
+# # Labels and title
+# plt.xlabel("Indulgence vs Restraint")
+# plt.ylabel("r (Hours of Sleep vs Conflicts Over Social Media)")
+# plt.title("Correlation of Sleep & Conflicts with IVR")
+# plt.grid(alpha = 0.5)
+
+# plt.show()
+
+
+#----------- Hofstede comparisons
+# IVR by Country (lined up to sleep)
+y = np.arange(len(df_shared["Country"].index))
+h = 0.8
+
+df_shared = df_shared.sort_values("Correlation_Sleep_Mental_Health")
+fig5, ax5 = plt.subplots()
+
+ax5.set_yticks(y)
+ax5.set_yticklabels(df_shared["Country"])
+ax5.barh(y, df_shared["ivr"], height=h, color=palette2)
+ax5.set_title("IVR by Country")
+ax5.set_xlabel("Indulgence / Restraint")
+ax5.grid(axis="x", alpha=0.5)
+
+df_shared = df_shared.sort_values("Correlation_Sleep_Mental_Health")
+fig6, ax6 = plt.subplots()
+
+ax6.set_yticks(y)
+ax6.set_yticklabels(df_shared["Country"])
+ax6.barh(y, df_shared["idv"], height=h, color=palette2)
+ax6.set_title("IDV by Country")
+ax6.set_xlabel("Individuality / Collectivism")
+ax6.grid(axis="x", alpha=0.5)
+
+# IVR by Country (lined up to sleep)
+df_shared = df_shared.sort_values("Correlation_Sleep_Conflicts")
+fig7, ax7 = plt.subplots()
+
+ax7.set_yticks(y)
+ax7.set_yticklabels(df_shared["Country"])
+ax7.barh(y, df_shared["ivr"], height=h, color=palette2)
+ax7.set_title("IVR by Country")
+ax7.set_xlabel("Individualism / Collectivism")
+ax7.grid(axis="x", alpha=0.5)
+
+df_shared = df_shared.sort_values("Correlation_Sleep_Conflicts")
+fig8, ax8 = plt.subplots()
+
+ax8.set_yticks(y)
+ax8.set_yticklabels(df_shared["Country"])
+ax8.barh(y, df_shared["idv"], height=h, color=palette2)
+ax8.set_title("IDV by Country")
+ax8.set_xlabel("Individualism / Collectivism")
+ax8.grid(axis="x", alpha=0.5)
+
+
+
+# IVR by Country (lined up to addiction)
+df_shared = df_shared.sort_values("Correlation_Addiction_Mental_Health")
+fig9, ax9 = plt.subplots()
+
+ax9.set_yticks(y)
+ax9.set_yticklabels(df_shared["Country"])
+ax9.barh(y, df_shared["ivr"], height=h, color=palette2)
+ax9.set_title("IVR by Country")
+ax9.set_xlabel("Indulgence / Restraint")
+ax9.grid(axis="x", alpha=0.5)
+
+df_shared = df_shared.sort_values("Correlation_Addiction_Mental_Health")
+fig10, ax10 = plt.subplots()
+
+ax10.set_yticks(y)
+ax10.set_yticklabels(df_shared["Country"])
+ax10.barh(y, df_shared["idv"], height=h, color=palette2)
+ax10.set_title("IDV by Country")
+ax10.set_xlabel("Indulgence / Restraint")
+ax10.grid(axis="x", alpha=0.5)
+
+# IVR by Country (lined up to addiction)
+df_shared = df_shared.sort_values("Correlation_Addiction_Conflicts")
+fig11, ax11 = plt.subplots()
+
+ax11.set_yticks(y)
+ax11.set_yticklabels(df_shared["Country"])
+ax11.barh(y, df_shared["ivr"], height=h, color=palette2)
+ax11.set_title("IVR by Country")
+ax11.set_xlabel("Individualism / Collectivism")
+ax11.grid(axis="x", alpha=0.5)
+
+# IDV by Country (lined up to addiction)
+df_shared = df_shared.sort_values("Correlation_Addiction_Conflicts")
+fig12, ax12 = plt.subplots()
+
+ax12.set_yticks(y)
+ax12.set_yticklabels(df_shared["Country"])
+ax12.barh(y, df_shared["idv"], height=h, color=palette2)
+ax12.set_title("IDV by Country")
+ax12.set_xlabel("Individualism / Collectivism")
+ax12.grid(axis="x", alpha=0.5)
+
+
+
+#----------- Scatterplots for Country (unused)
+# # Addiction vs Mental Health
+# for country, group in socmed_clean.groupby("Country"):
+    
+#     x = group["Addicted_Score"].values
+#     y = group["Mental_Health_Score"].values
+
+#     # Create scatter plot
+#     plt.figure()
+#     plt.scatter(x, y, alpha=0.3)
+
+#     # Line of best fit
+#     m, b = np.polyfit(x, y, 1)
+#     plt.plot(x, m*x + b, color="red")
+
+#     # Labels and title
+#     plt.xlabel("Addiction Score")
+#     plt.ylabel("Mental Health Rating")
+#     plt.title(f"Addiction Score vs Mental Health Rating for {country}")
+#     plt.ylim(0,10)
+#     plt.grid(alpha=0.5)
+
+#     plt.show()
+
+# Sleep vs Mental Health
+# for country, group in socmed_clean.groupby("Country"):
+    
+#     x = group["Sleep_Hours_Per_Night"].values
+#     y = group["Mental_Health_Score"].values
+
+#     # Create scatter plot
+#     plt.figure()
+#     plt.scatter(x, y, alpha=0.3)
+
+#     # Line of best fit
+#     m, b = np.polyfit(x, y, 1)
+#     plt.plot(x, m*x + b, color="red")
+
+#     # Labels and title
+#     plt.xlabel("Sleep")
+#     plt.ylabel("Mental Health Rating")
+#     plt.title(f"Sleep vs Mental Health Rating for {country}")
+#     plt.ylim(0,10)
+#     plt.grid(alpha=0.5)
+
+#     plt.show()
+```

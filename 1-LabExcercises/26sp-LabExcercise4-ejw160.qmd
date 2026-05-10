@@ -1,0 +1,181 @@
+---
+title: "Lab Excercise 4: Data Visulaizations"
+subtitle: "Emma Wang"
+date: "`r Sys.Date()`"
+format: pdf
+---
+
+## 1. Make 4 Different Visualizations with the Palmar Penguins Dataset (20 pts each visualization)
+
+* Make 2 Visualizations with R code with ggplot2 
+
+* Make 2 Visualizations with Matplotlib
+
+**Requirements:**
+
+1. All Figures should be publication quality
+  a. Appropriate axis labels, legends, figure captions
+  b. Choose colors that are pleasant and appropriate (not the base R colors)
+  c. Describe your figure below each one. Why you choose this figure and what it shows you.
+  d. Do not make 4 figures that are all the same (not 4 bar charts or 4 scatterplots.) Be creative and make multiple plots.
+
+```{r rlibraries}
+
+library(palmerpenguins)
+library(ggplot2)
+library(tidyverse)
+library(dplyr)
+
+
+# Variables: species, island, bill_length_mm, bill_depth_mm, flipper_length_mm, body_mass_g
+dataClean <- penguins
+
+# Remove NA
+dataClean <- drop_na(dataClean)
+
+#print(dataClean, n = Inf)
+
+```
+```{r plot1}
+
+# scatterplot of the relationship between bill length and flipper length for all species
+ggplot(dataClean, aes(x = bill_length_mm, y = flipper_length_mm, color = species)) +
+  geom_point(
+    size = 1, alpha = 0.5
+  ) +
+  labs(
+    title = "Penguin Bill Length vs Flipper Length",
+    x = "Bill Length (mm)",
+    y = "Flipper Length (mm)",
+    color = "Species",     #color by species
+  ) +
+  scale_color_manual(
+    values = c("#fcb527", "#e64ea9", "#4ce0a2")
+  ) +
+  theme_bw()
+```
+
+The scatterplot shows the relationship between bill length and flipper length for the different penguin species. Each point represents an individual penguin, and colors indicate species. I chose a scatterplot because it is ideal for examining relationships between two variables. The figure reveals that species tend to cluster in different regions of the plot, indicating that bill length and flipper length vary systematically between species. There seems to very general positive association between bill and flipper length seen more prominently in the Gentoo and Chinstrap species, and less so in Adelie penguins. Additionally, Adelie penguins have on average the shortest flipper and bill length, while Gentoo penguins have the longest flipper lengths, with similar bill lengths as Chinstraps.
+
+```{r plot2}
+ggplot(dataClean, aes(body_mass_g, color = species, after_stat(scaled))) +
+  geom_density() + 
+  labs(
+    title = "Weight Distribution of Penguins by Species",
+    x = "Body Mass (g)",
+    y = "Density"
+  ) +
+  scale_color_manual(
+    values = c("#fcb527", "#e64ea9", "#4ce0a2")
+  ) +
+  theme_bw()
+
+```
+
+This density plot shows the distribution of penguin body mass across different species. The x-axis represents body mass in grams, while the y-axis represents density, which indicates how concentrated the data values are at different weight ranges. Each colored curve corresponds to a different penguin species. I chose a density plot because it provides a clear visualization of how body mass is distributed among the species. The figure shows that Gentoo penguins tend to have higher body mass values, but their weight fluctuates more than Adelies and Chinstraps. In contrast, Adelie and Chinstrap penguins have lower body masses, indicating that these species are generally lighter. The overlapping curves also implies that the weights between the two species are similar.
+
+```{python pythonlibraries}
+#if using outside ondemand-markov you need to use the reticulate package
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")            # non-interactive backend for rendering
+import matplotlib.pyplot as plt
+from palmerpenguins import load_penguins
+
+
+penguins = load_penguins().dropna()
+
+```
+
+```{python plot3}
+
+speciesCounts = penguins["species"].value_counts()
+
+fig, ax = plt.subplots()
+ax.bar(speciesCounts.index,
+       speciesCounts.values,
+       width=1,
+       edgecolor="white",
+       linewidth=0.7,
+       color=["#fcb527", "#e64ea9", "#4ce0a2"])
+ax.set_title("Number of Penguins by Species")
+ax.set_xlabel("Species")
+ax.set_ylabel("Count")
+
+fig
+
+```
+
+This bar chart shows the number of penguins observed for each species in the dataset. A bar chart is appropriate because the variable being visualized is categorical. The chart reveals that Adelie penguins appear most frequently in the dataset, followed by Gentoo and Chinstrap penguins. If I were a researcher looking at this abr chart, I would see how little data there is for Chinstrap penguins in this dataset compared to the other penguins and focus on getting more data on them.
+
+```{python plot4}
+# outer ring = island, inner circle = species
+
+island_counts = penguins["island"].value_counts().sort_index()
+species_counts = penguins["species"].value_counts().sort_index()
+
+pivot = penguins.groupby(["island", "species"]).size().unstack(fill_value=0).reindex(index=island_counts.index, columns=species_counts.index)
+
+outer_sizes = island_counts.values
+inner_sizes = pivot.values.flatten()
+
+outer_labels = island_counts.index.tolist()
+
+# include species only when the count > 0
+inner_labels = []
+for isl in pivot.index:
+    for sp in pivot.columns:
+        cnt = pivot.loc[isl, sp]
+        inner_labels.append(sp if cnt > 0 else "")
+
+
+
+fig, ax = plt.subplots(figsize=(7,7))
+# Outer ring
+ax.pie(outer_sizes,
+       radius=1.0,
+       labels=outer_labels,
+       labeldistance=0.85,
+       colors=["#8dd3c7", "#fb8072", "#80b1d3"],
+       wedgeprops=dict(width=0.3, edgecolor="white"))
+
+# Inner ring
+ax.pie(inner_sizes,
+       radius=1.0-0.3,
+       labels=inner_labels,
+       labeldistance=0.7,
+       colors=["#fcb527", "#e64ea9", "#4ce0a2"] * len(pivot.index),
+       wedgeprops=dict(width=0.45, edgecolor="white"))
+
+ax.set(aspect="equal")
+plt.title("Penguin Population Breakdown by Island")
+
+fig
+
+```
+
+This chart is a nested pie chart where the outer ring shows total penguin counts per island and the inner ring shows the species distribution within each island. This type of chart helps to quickly visualize the population breakdown of penguins on each island. According to the chart, it appears the the Adelie penguin has the widest population range, being present on all the islands, and are the only species on Torgersen. Gentoo penguins make up most of the population on Biscoe, and Adelle and Chinstrap penguins have pretty even numbers on Dream island. Additionally, we are able to see that almost 50% of the penguins observed in our dataset reside on Biscoe island, while Torgersen has the least amount of penguins. 
+
+## 2. Find a Data Visualization (20 pts)
+
+* Find a data visualization from some source.
+* Cite the Source
+* Include the figure here in your pdf output here.
+* Describe if you think this is a well done figure, a poorly designed figure, or somewhere in between
+* Were you able to understand the information in the figure without needing to read the article? 
+
+![Figure for data visualization](datavisualization.png)
+Sources: 
+- https://economicsfromthetopdown.com/2019/05/15/the-growth-of-hierarchy-and-the-death-of-the-free-market/
+- https://economicsfromthetopdown.com/2019/07/30/making-beautiful-charts-using-r-ggplot/
+
+I think this is a poorly done figure. To start, the graph appears to be logarithmically-scaled, yet it's not disclosed to us that it is. This could be misleading to a general audience. According to the second source, the Span of Control is "the number of subordinates controled by each superior in simulated hierarchies", suggesting that "the growth of managers is caused by the growth of hierarchy". This confuses me because how can a subordinate be represented as a continuous variable? 
+
+In any case, the rainbow color gradient, aside from looking gaudy, is misleading. The "Span of Control" scales from 2(?) to a little over 6, which I think is because the dataset doesn't contain values less than 2(?) or more than "a little over 6"; the scale should have clearly-sectioned labled. It can be sectioned into about 5 groups, or one color within each number range. However, the rainbow gradient of 6 or 7 distinct colors means that some number ranges, such as 4 to 5, include multiple colors (green, cyan, blue). It would be better if they used a solid color for each number range a better gradient (the default ggplot color gradient is a simple blue to white). 
+
+Lastly, and I'm still unsure how to interpret this part of the graph, are the black dots. The rainbow dots are the "Span of Control", and the black dots are Managers vs Energy use/capita, and it looks like two scatterplots layered on top of each other. I think the title of the graph should reflect that there are two observations being made here. The black dots also cover up the rainbow dots, making it unclear what's going on in the middle of the graph (even if it does follow a predictable pattern). While lowering the opacity of the black dots can help visibility, it also muddies the visual, so I think the best option would've been to have two separate scatterplots. 
+
+Overall, I think this graph does a very poor job at conveying any information. Even after reading the articles, It's still unclear to me what I'm looking at and how to interpret it.
+
+
+

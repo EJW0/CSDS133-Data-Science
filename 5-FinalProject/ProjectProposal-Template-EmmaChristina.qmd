@@ -1,0 +1,48 @@
+---
+title: "Social Media Addiction & Quality of Life per Country"
+subtitle: "Emma Wang, Christina Ouyang"
+format: pdf
+editor: visual
+---
+
+# Project Idea
+
+Briefly explain your project, describe what you were trying to accomplish.
+
+-   We will investigate how the use of social media correlates with students' relationships and mental health globally. We will examine how social media addiction may be associated with lower mental health scores and higher personal conflicts, and how these patterns vary by country.
+
+<!-- -->
+
+-   What is the scientific/social context for your problem?
+
+    -   Students use social media around the world, and this usage could have effects on their relationships and mental health. Many people use social media to keep in touch with others and for their own entertainment, but even so, high usage of social media may lead to poor relationships and mental health. This correlation may be a global issue, or it may be stronger in certain countries than others.
+
+-   What are you aiming to research?
+
+    -   We aim to investigate:
+        -   Whether higher social media addiction scores correlate with lower mental health scores
+        -   Whether higher addiction levels are an indicator of increased conflicts over social media
+        -   Whether the relationship between social media addiction, mental health scores, and interpersonal conflicts differs by country.
+
+-   Where does your data come from?
+
+    -   The dataset comes from Kaggle (https://www.kaggle.com/datasets/adilshamim8/social-media-addiction-vs-relationships)
+
+        -   How many rows and columns (observations, predictors), do you have?
+
+            -   There are 705 rows and 13 columns.
+
+        -   Describe how clean the data is
+
+            -   The data is relatively clean with no missing values and has categorical variables.
+
+-   Explain your approaches (the methods you will use) briefly
+
+    -   What methods will you use (or planning to use)?
+        -   We plan on looking at certain variables related to what we are investigating. We will look at how strong the correlation is between social media vs mental health, relationships, and comparing the strength between different countries. We will use descriptive statistics to summarize social media addiction scores, conflicts over social media, mental health scores from each country. We will also use visual analysis through scatterplots, histograms, and/or bar graphs to interpret the relationships between the variables.
+
+# Roles
+
+Provide details of each team member's roles in the project
+
+-   We will both work on writing code to make our data usable for our purposes. This involves reducing the data set to only the variables we need (addiction score, mental health score, conflicts over social media, and country). We’ll be finding the correlation value between addiction + mental health score, and addiction + conflicts. One of us will be working with the mental health variable, and the other with the conflicts variable. We will both then calculate the average correlation value in each country, which we will then plot on a graph. By the end of the project, we will have 2 graphs, one containing the average correlation between addiction and mental health score by country, and the other containing the average correlation between addiction and conflicts over social media by country.

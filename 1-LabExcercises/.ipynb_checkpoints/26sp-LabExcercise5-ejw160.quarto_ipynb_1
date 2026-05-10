@@ -1,0 +1,291 @@
+{
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "---\n",
+        "title: \"Lab Excercise-5: Data Science Work Through\"\n",
+        "subtitle: \"Your Name\"\n",
+        "date: \"`r Sys.Date()`\"\n",
+        "format: pdf\n",
+        "---\n",
+        "\n",
+        "# Background information for Completeing the Assignment\n",
+        "\n",
+        "Remember the flights data set that we worked with in class?\n",
+        "It is in the R-Redsigns.Rmd file in Week7 folder.\n",
+        "\n",
+        "Please in Python or R or both. You can use this .qmd file, a python notebook, or an Rmd file.\n",
+        "\n",
+        "**You must show the code for ALL the questions below!!**\n",
+        "\n",
+        "This is not an assignment where you can just write your answer.\n",
+        "Which means you must load data here.\n",
+        "Then you must comment your code.\n",
+        "And write an explanation of what your code is showing you.\n",
+        "\n",
+        "\n",
+        "The data is located here:\n",
+        "\n",
+        "('~/courses/csds133/data/flights.csv')\n",
+        "('~/courses/csds133/data/airports.csv')\n",
+        "('~/courses/csds133/data/airlines.csv')\n",
+        "\n",
+        "# Please Answer each question with code and an explanation\n",
+        "\n",
+        "Code and Explanation are necessary\n",
+        "\n",
+        "# Load data"
+      ],
+      "id": "69175d40"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "import matplotlib.pyplot as plt\n",
+        "import matplotlib.ticker as mticker\n",
+        "import pandas as pd\n",
+        "import numpy as np\n",
+        "\n",
+        "\n",
+        "flights  = pd.read_csv('/home/snsc/code files/26sp-csds133-ejw/1-LabExcercises/data/flights.csv')\n",
+        "airports = pd.read_csv('/home/snsc/code files/26sp-csds133-ejw/1-LabExcercises/data/airports.csv')\n",
+        "airlines = pd.read_csv('/home/snsc/code files/26sp-csds133-ejw/1-LabExcercises/data/airlines.csv')\n"
+      ],
+      "id": "803c50f8",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "## Dropped Data (10 pts)\n",
+        "\n",
+        "1. Please Identify why when we merged flights.csv file with the airports.csv there was a significant number of dropped rows of data?"
+      ],
+      "id": "453e9bfd"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "# Merge the dataframes (combine the columns ORIGIN_AIRPORT from flights.csv and IATA_CODE from airports.csv)\n",
+        "merged_flights_airports = pd.merge(flights, airports, left_on='ORIGIN_AIRPORT', right_on='IATA_CODE')\n",
+        "\n",
+        "# Data Exploration\n",
+        "# See number of rows that were dropped\n",
+        "print(\"Rows DROPPED      : \" +  str(len(flights) - len(merged_flights_airports)))\n",
+        "\n",
+        "# See each unique values in flights.csv and airports.csv\n",
+        "flights['ORIGIN_AIRPORT'].unique()\n",
+        "airports['IATA_CODE'].unique()\n",
+        "\n",
+        "# More data exploring; see the shared row values between the two dataframes, and the number of them\n",
+        "shared_values = flights[flights['ORIGIN_AIRPORT'].isin(airports['IATA_CODE'])]['ORIGIN_AIRPORT'].unique().tolist()\n",
+        "print(\"Shared values: \" + str(len(shared_values)))"
+      ],
+      "id": "8242cbea",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "A substantial amount of rows were dropped when merging the two databases because flights.csv has many values that airports.csv does not have. Most notably, it has many numerical values, whereas airports.csv only has 3-letter codes. \n",
+        "\n",
+        "\n",
+        "## Specifically identify why data was dropped (10 pts)\n",
+        "\n",
+        "2. Please identify why data is dropped when you drop NAs in (AIRLINE, YEAR, MONTH, DAY, ORIGIN_AIRPORT, DEPARTURE_DELAY)? So obviously this means that there is NA in somewhere in AIRLINE, YEAR, MONTH, DAY, ORIGIN_AIRPORT, DEPARTURE_DELAY column. Be specific with why we are missing data and what should you consider."
+      ],
+      "id": "b9243432"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "# Array of columns of interest\n",
+        "cols = ['AIRLINE', 'YEAR', 'MONTH', 'DAY', 'ORIGIN_AIRPORT', 'DEPARTURE_DELAY']\n",
+        "\n",
+        "# Total # of NAs in each column\n",
+        "na_counts = flights[cols].isna().sum()\n",
+        "na_counts           # All of the NAs are in the DEPARTURE_DELAY column \n",
+        "\n",
+        "# Create a new dataframe of rows that have an NA in DEPARTURE_DELAY\n",
+        "na_departures = flights[flights[\"DEPARTURE_DELAY\"].isna()]\n",
+        "na_departures       # All the flights that have no departure delay has been cancelled (cancelled = 1)"
+      ],
+      "id": "1abb8559",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "If a flight doesn't have a departure delay value—it hasn't departed early, late, nor on time—then that flight has never left due to being cancelled. As such, it would make sense that it won't have any data in columns that require it to have left the airport, such as \"ARRIVAL_TIME\". Something to consider due to this fact is that if we were to drop all rows that have an NA in \"DEPARTURE_DELAY\", we would essentially be getting rid of flight cancellation data.\n",
+        "\n",
+        "\n",
+        "## Would any of the dropped data account for the flat line in this figure? (20 pts)\n",
+        "\n",
+        "3. Would any of these dropped data account for the flat line (October-November) that appears in the temporal evolution of flights of major US airlines plot? This plot is made at line 158?\n",
+        "\n",
+        "![](./figs/airline.png)"
+      ],
+      "id": "64392554"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "# Look at number of cancellations per month\n",
+        "cancellations_per_Month = flights[flights[\"CANCELLED\"] == 1].groupby(\"MONTH\").size()\n",
+        "#cancellations_per_Month\n",
+        "\n",
+        "# Number of flights departed per month\n",
+        "flights_per_Month = flights[flights[\"CANCELLED\"] == 0].groupby(\"MONTH\").size()\n",
+        "#flights_per_Month\n",
+        "\n",
+        "# Create visualization of total flights and cancelled flights\n",
+        "flights[\"DEPARTED\"] = 1 - flights[\"CANCELLED\"]\n",
+        "monthly = flights.groupby(\"MONTH\").agg(\n",
+        "    flights_cancelled = (\"CANCELLED\", \"sum\"),\n",
+        "    flights_total = (\"CANCELLED\", \"count\"),\n",
+        "    flights_departed = (\"DEPARTED\", \"sum\")\n",
+        ")\n",
+        "\n",
+        "# Create plot\n",
+        "monthly.plot(kind=\"line\")\n",
+        "plt.xlabel(\"Month\")\n",
+        "plt.ylabel(\"Amount\")\n",
+        "plt.title(\"Flights Departed vs Flights Cancelled per Month\")\n",
+        "plt.show()"
+      ],
+      "id": "7f508def",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "It doesn't seem like the dropped cancelled flights data caused the flat line between October and November. Not many flights were cancelled in this time range compared to the total flights scheduled, as the line of only flights that departed is also linear and doesn't deviate much from the total number of flights scheduled. \n",
+        "\n",
+        "\n",
+        "## Prevent Dropping Data (15 pts)\n",
+        "\n",
+        "4. What could you do to mitigate dropping such a large amount of data? Please implement that and describe how this makes your analysis better."
+      ],
+      "id": "defa04fa"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "# Make separate dataframes with and without cancelled flights. \n",
+        "flights_Operated  = flights[flights[\"CANCELLED\"] == 0].copy()\n",
+        "flights_Cancelled  = flights[flights[\"CANCELLED\"] == 1].copy()\n",
+        "\n",
+        "#flights_Operated.head(5)"
+      ],
+      "id": "8890f9a2",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "A way to mitigate a large data drop is to make separate dataframes, one containing flights that departed and one containing flights cancelled. This allows you to still access data from flights that were cancelled, while also not having to worry about NA values from the cancelled flights. \n",
+        "\n",
+        "\n",
+        "## What happens with more information? (20 pts)\n",
+        "\n",
+        "5. Please combine in the airlines.csv file? Do you drop data? if so why?"
+      ],
+      "id": "bbac4cb6"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "# Create new dataframe, merging airlines.csv with merged_flights_airports\n",
+        "merged_Airlines = pd.merge(merged_flights_airports, airlines, left_on='AIRLINE', right_on='IATA_CODE')\n",
+        "\n",
+        "merged_Airlines\n",
+        "\n",
+        "# Number of rows that were dropped\n",
+        "print(\"Rows DROPPED      : \" +  str(len(merged_flights_airports) - len(merged_Airlines)))\n"
+      ],
+      "id": "9b4e8b4e",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "I did not drop any data when merging airports.csv with the other merged dataframe. \n",
+        "\n",
+        "\n",
+        "## Data Visualization (25 pt)\n",
+        "\n",
+        "6. Please make a figure that tells a story with the additional information from the airlines.csv file. And describe in detail your figure and why you made it."
+      ],
+      "id": "566bce1e"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "# Merge airline names into flights.csv\n",
+        "merged_Flights_Airlines = pd.merge(flights, airlines, left_on='AIRLINE', right_on='IATA_CODE', how='left')\n",
+        " \n",
+        "# Cancellation rate per airline and sort (%)\n",
+        "cancel_rate = (\n",
+        "    merged_Flights_Airlines\n",
+        "    .groupby('AIRLINE_y')['CANCELLED']\n",
+        "    .mean()\n",
+        "    .mul(100)\n",
+        "    .sort_values(ascending=False)\n",
+        ")\n",
+        " \n",
+        "# Create plot\n",
+        "plt.figure(figsize=(10, 6))\n",
+        "plt.bar(cancel_rate.index, cancel_rate.values)\n",
+        "plt.xticks(rotation=45, ha='right')\n",
+        "plt.xlabel('Airline')\n",
+        "plt.ylabel('Cancellation Rate (%)')\n",
+        "plt.title('Cancellation Rate by Airline')\n",
+        "plt.tight_layout()\n",
+        "plt.savefig('cancellation_rate.png', dpi=150)\n",
+        "plt.show()\n"
+      ],
+      "id": "892b48d8",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "The bar plot shows the average cancellation rate per airline, with the full names of the airlines for easy referencing. According to the plot, American Eagle Airlines Inc has the highest cancellation percentage at about 5%, with the 2nd highest (Atlantic Southeast Airlines) having half of that. I made this plot because I wanted to see if there were specific airlines that had high cancellation rates, as it could indicate something wrong with the airline. "
+      ],
+      "id": "fe62c6ca"
+    }
+  ],
+  "metadata": {
+    "kernelspec": {
+      "name": "python3",
+      "language": "python",
+      "display_name": "Python 3 (ipykernel)",
+      "path": "/home/snsc/code files/26sp-csds133-ejw/myenv/share/jupyter/kernels/python3"
+    }
+  },
+  "nbformat": 4,
+  "nbformat_minor": 5
+}

@@ -1,0 +1,7 @@
+{
+    "editor.hover.above": false,
+    "editor.hover.enabled": "off",
+    "editor.hover.sticky": true,
+    "editor.parameterHints.cycle": false,
+    "editor.parameterHints.enabled": false
+}

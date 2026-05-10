@@ -1,0 +1,191 @@
+---
+title: "Lab Excercise-5: Data Science Work Through"
+subtitle: "Emma Wang"
+date: "`r Sys.Date()`"
+format: pdf
+---
+
+# Background information for Completeing the Assignment
+
+Remember the flights data set that we worked with in class?
+It is in the R-Redsigns.Rmd file in Week7 folder.
+
+Please in Python or R or both. You can use this .qmd file, a python notebook, or an Rmd file.
+
+**You must show the code for ALL the questions below!!**
+
+This is not an assignment where you can just write your answer.
+Which means you must load data here.
+Then you must comment your code.
+And write an explanation of what your code is showing you.
+
+
+The data is located here:
+
+('~/courses/csds133/data/flights.csv')
+('~/courses/csds133/data/airports.csv')
+('~/courses/csds133/data/airlines.csv')
+
+# Please Answer each question with code and an explanation
+
+Code and Explanation are necessary
+
+# Load data
+``` {python}
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import pandas as pd
+import numpy as np
+
+
+flights  = pd.read_csv('/home/snsc/code files/26sp-csds133-ejw/1-LabExcercises/data/flights.csv')
+airports = pd.read_csv('/home/snsc/code files/26sp-csds133-ejw/1-LabExcercises/data/airports.csv')
+airlines = pd.read_csv('/home/snsc/code files/26sp-csds133-ejw/1-LabExcercises/data/airlines.csv')
+ 
+
+```
+
+## Dropped Data (10 pts)
+
+1. Please Identify why when we merged flights.csv file with the airports.csv there was a significant number of dropped rows of data?
+```{python}
+# Merge the dataframes (combine the columns ORIGIN_AIRPORT from flights.csv and IATA_CODE from airports.csv)
+merged_flights_airports = pd.merge(flights, airports, left_on='ORIGIN_AIRPORT', right_on='IATA_CODE')
+
+# Data Exploration
+# See number of rows that were dropped
+print("Rows DROPPED      : " +  str(len(flights) - len(merged_flights_airports)))
+
+# See each unique values in flights.csv and airports.csv
+flights['ORIGIN_AIRPORT'].unique()
+airports['IATA_CODE'].unique()
+
+# More data exploring; see the shared row values between the two dataframes, and the number of them
+shared_values = flights[flights['ORIGIN_AIRPORT'].isin(airports['IATA_CODE'])]['ORIGIN_AIRPORT'].unique().tolist()
+print("Shared values: " + str(len(shared_values)))
+
+```
+
+A substantial amount of rows were dropped when merging the two databases because flights.csv has many values that airports.csv does not have. Most notably, it has many numerical values, whereas airports.csv only has 3-letter codes. 
+
+
+## Specifically identify why data was dropped (10 pts)
+
+2. Please identify why data is dropped when you drop NAs in (AIRLINE, YEAR, MONTH, DAY, ORIGIN_AIRPORT, DEPARTURE_DELAY)? So obviously this means that there is NA in somewhere in AIRLINE, YEAR, MONTH, DAY, ORIGIN_AIRPORT, DEPARTURE_DELAY column. Be specific with why we are missing data and what should you consider.
+
+``` {python}
+# Array of columns of interest
+cols = ['AIRLINE', 'YEAR', 'MONTH', 'DAY', 'ORIGIN_AIRPORT', 'DEPARTURE_DELAY']
+
+# Total # of NAs in each column
+na_counts = flights[cols].isna().sum()
+na_counts           # All of the NAs are in the DEPARTURE_DELAY column 
+
+# Create a new dataframe of rows that have an NA in DEPARTURE_DELAY
+na_departures = flights[flights["DEPARTURE_DELAY"].isna()]
+na_departures       # All the flights that have no departure delay has been cancelled (cancelled = 1)
+
+```
+
+If a flight doesn't have a departure delay value—it hasn't departed early, late, nor on time—then that flight has never left due to being cancelled. As such, it would make sense that it won't have any data in columns that require it to have left the airport, such as "ARRIVAL_TIME". Something to consider due to this fact is that if we were to drop all rows that have an NA in "DEPARTURE_DELAY", we would essentially be getting rid of flight cancellation data.
+
+
+## Would any of the dropped data account for the flat line in this figure? (20 pts)
+
+3. Would any of these dropped data account for the flat line (October-November) that appears in the temporal evolution of flights of major US airlines plot? This plot is made at line 158?
+
+```{python}
+# Look at number of cancellations per month
+cancellations_per_Month = flights[flights["CANCELLED"] == 1].groupby("MONTH").size()
+#cancellations_per_Month
+
+# Number of flights departed per month
+flights_per_Month = flights[flights["CANCELLED"] == 0].groupby("MONTH").size()
+#flights_per_Month
+
+# Create visualization of total flights and cancelled flights
+flights["DEPARTED"] = 1 - flights["CANCELLED"]
+monthly = flights.groupby("MONTH").agg(
+    flights_cancelled = ("CANCELLED", "sum"),
+    flights_total = ("CANCELLED", "count"),
+    flights_departed = ("DEPARTED", "sum")
+)
+
+# Create plot
+monthly.plot(kind="line")
+plt.xlabel("Month")
+plt.ylabel("Amount")
+plt.title("Flights Departed vs Flights Cancelled per Month")
+plt.show()
+```
+
+It doesn't seem like the dropped cancelled flights data caused the flat line between October and November. Not many flights were cancelled in this time range compared to the total flights scheduled, as the line of only flights that departed is also linear and doesn't deviate much from the total number of flights scheduled. 
+
+
+## Prevent Dropping Data (15 pts)
+
+4. What could you do to mitigate dropping such a large amount of data? Please implement that and describe how this makes your analysis better.
+
+```{python}
+# Make separate dataframes with and without cancelled flights. 
+flights_Operated  = flights[flights["CANCELLED"] == 0].copy()
+flights_Cancelled  = flights[flights["CANCELLED"] == 1].copy()
+
+#flights_Operated.head(5)
+
+```
+
+A way to mitigate a large data drop is to make separate dataframes, one containing flights that departed and one containing flights cancelled. This allows you to still access data from flights that were cancelled, while also not having to worry about NA values from the cancelled flights. 
+
+
+## What happens with more information? (20 pts)
+
+5. Please combine in the airlines.csv file? Do you drop data? if so why?
+
+```{python}
+# Create new dataframe, merging airlines.csv with merged_flights_airports
+merged_Airlines = pd.merge(merged_flights_airports, airlines, left_on='AIRLINE', right_on='IATA_CODE')
+
+merged_Airlines
+
+# Number of rows that were dropped
+print("Rows DROPPED      : " +  str(len(merged_flights_airports) - len(merged_Airlines)))
+
+
+```
+
+I did not drop any data when merging airports.csv with the other merged dataframe. 
+
+
+## Data Visualization (25 pt)
+
+6. Please make a figure that tells a story with the additional information from the airlines.csv file. And describe in detail your figure and why you made it.
+``` {python}
+ 
+# Merge airline names into flights.csv
+merged_Flights_Airlines = pd.merge(flights, airlines, left_on='AIRLINE', right_on='IATA_CODE', how='left')
+ 
+# Cancellation rate per airline and sort (%)
+cancel_rate = (
+    merged_Flights_Airlines
+    .groupby('AIRLINE_y')['CANCELLED']
+    .mean()
+    .mul(100)
+    .sort_values(ascending=False)
+)
+ 
+# Create plot
+plt.figure(figsize=(10, 6))
+plt.bar(cancel_rate.index, cancel_rate.values)
+plt.xticks(rotation=45, ha='right')
+plt.xlabel('Airline')
+plt.ylabel('Cancellation Rate (%)')
+plt.title('Cancellation Rate by Airline')
+plt.tight_layout()
+plt.savefig('cancellation_rate.png', dpi=150)
+plt.show()
+
+
+```
+
+The bar plot shows the average cancellation rate per airline, with the full names of the airlines for easy referencing. According to the plot, American Eagle Airlines Inc has the highest cancellation percentage at about 5%, with the 2nd highest (Atlantic Southeast Airlines) having half of that. I made this plot because I wanted to see if there were specific airlines that had high cancellation rates, as it could indicate something wrong with the airline. 

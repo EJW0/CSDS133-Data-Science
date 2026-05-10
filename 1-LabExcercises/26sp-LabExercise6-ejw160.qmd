@@ -1,0 +1,191 @@
+---
+title: "Lab Excercise-5: Data Science Work Through"
+subtitle: "Emma Wang"
+date: "4/18/26"
+format:
+  html:
+    code-overflow: wrap
+
+---
+
+# Background information for Completeing the Assignment
+
+
+Please in Python or R or both. You can use this .qmd file, a python notebook, or an Rmd file.
+
+**You must show the code for ALL the questions below!!**
+
+**Make sure you load your packages in**
+```{python loadpackages}
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import pandas as pd
+import numpy as np
+from scipy.stats import binom
+from scipy.stats import chi2_contingency
+
+```
+
+
+## Question 1
+
+Consider an experiment where we toss a (fair) coin. We repeat the experiment 10 times (sample size of 10), and compute the mean frequency at which head appear.
+
+The expected mean here would be 0.5 (the probability of getting head for a fair coin).
+
+The standard deviation would be np.sqrt(0.5 * (1-0.5) ) = 0.5
+
+What would be the normal law followed by the mean of this sample of size 10, according to the CLT ?
+Do you think the sample is large enough to use a normal law here ?
+Note, this sum of 10 coin tosses is equivalent to a binomial law with n=10 and p=0.5.
+
+```{python}
+
+#you can perform experiments using:
+def samplingMean(n=10,p=0.5):
+    return sum( np.random.random(n)>p ) / n
+
+print( 'mean of a sample of size 10:', samplingMean())
+
+m = 0.5
+s = 0.5 / np.sqrt( 10 )
+print(m,s)
+
+```
+
+## Question 2
+
+Say you toss 10 coins, and obtain heads 7 times.
+
+This experiment is equivalent to a binomial law with n=10 and p=0.5. stats.binom(n=10,p=0.5) Using .pmf() , .cdf(), and/or .ppf(), answer the following questions:
+
+How likely was this result, provided the coin is fair?
+How likely was it to come up with at most 7 heads , provided the coin is fair?
+How likely was it to come up with at least 7 heads , provided the coin is fair?
+How likely was it to come up with a result at least as different from the expected mean of 5, provided the coin is fair?
+How about if you come up with 1 heads out of 10 ? Do you think the coin is fair in that case?
+``` {python}
+
+n = 10
+p = 0.5
+
+#exactly 7 heads
+prob7 = binom.pmf(7, n, p)
+print("7 heads: ", prob7)
+
+#at most 7 heads
+prob_at_most_7 = binom.cdf(7, n, p)
+print("At most 7 heads: ", prob_at_most_7)
+
+#at least 7 heads
+prob_at_least_7 = 1 - binom.cdf(6, n, p)
+print("At least 7 heads: ", prob_at_least_7)
+
+#at least as different from mean (<= 3 or >= 7)
+prob_different = binom.cdf(3, n, p) + (1 - binom.cdf(6, n, p))
+print("At least as different from expected mean", prob_different)
+
+#Exactly 1 head
+prob1 = binom.pmf(1, n, p)
+print("Exactly 1 head: ", prob1)
+
+```
+
+There's an 11.7% chance of flipping 7/10 heads. If only 1 coinflip came up heads, I wouldn't think the coin is fair due to it having a 0.98% chance of occcuring.
+
+
+## Question 3
+
+The New York Times director is investigating the relationship between where a subscriber lives and which sections of the newspaper they read first. Use the collected sample information to answer the following questions:
+
+|          | Politics  | Editorial | Sports |
+|:--------:|:---------:|:---------:|:------:|
+| City     | 170       | 124       | 90     |
+| Suburb   | 120       | 130       | 100    |
+| Rural    | 130       | 90        | 88     |
+
+a. At the 95% confidence level, is it reasonable to conclude that the section read first and the community where a reader resides are dependent?
+
+b. What is the largest chi-square value? What is the meaning of this value?
+
+c. Which values are greater than expected (e.g city-sports group)?
+
+d. Which values are smaller than expected (e.g city-sports group)?
+
+``` {python}
+data = np.array([[170, 124,  90], [120, 130, 100], [130,  90,  88]])
+rows = ["City", "Suburb", "Rural"]
+cols = ["Politics", "Editorial", "Sports"]
+
+df = pd.DataFrame(data, rows, cols)
+
+#Chi-square test
+chi2, p, dof, expected = chi2_contingency(df)
+alpha = 0.05
+print("Null hypothesis: What section is read first and where a reader resides are independent of each other.")
+print("Alternative hypothesis: The two variables are dependent on each other.")
+print("P-Value: ", p)
+print("Alpha: ", alpha)
+print("a) Since ", p, " < ", alpha,", the null hypothesis that these variables are independent is rejected and there is significant evidence that the two variables are dependent.")
+
+#expected values
+expected_df = pd.DataFrame(expected, rows, cols)
+print("\nExpected values:")
+print(expected_df)
+
+#chi2 values
+contrib = (df - expected_df)**2 / expected_df
+print(contrib)
+print("\nb) The largest chi^2 contributing value is 3.15, in the Suburb/Politics cell. This means that that cell differed the most from the theoretical expected values and the observed values.")
+
+#c)
+print("\nc) Values that were higher than expected in order are Suburb/Politics, Suburb/Editorial, City/Sports, City/Politics, and Rural/Editorial. All of these groups have values larger than 1.0, however the Suburb/Politics group has the largest chi^2 value at over 3.0.")
+
+#d)
+print("\nd) Values that were lower than expected are Rural/Politics at the lowest, followed by Rural/Sports, Suburb/Sports, and City/Editorial. They all have values less than 1.0")
+
+
+```
+
+
+## Question 4
+
+Investigate the relationship between where a prisoner resides after the release and how they adjust to civilian life using the sample information given:
+
+|            | Excellent | Good | Satisfactory | Poor |
+|:----------:|:---------:|:----:|:------------:|:----:|
+| Big city   | 27        | 35   | 33           | 25   |
+| Rural area | 13        | 15   | 27           | 25   |
+
+At 99% confidence, can we conclude that adjustment to civilian life and residence after release are dependent?
+
+```{python}
+data4 = np.array([[27, 35, 33, 25], [13, 15, 27, 25]])
+rows4 = ["Big city", "Rural area"]
+cols4 = ["Excellent", "Good", "Satisfactory", "Poor"]
+alpha = 0.01
+
+df4 = pd.DataFrame(data4, rows4, cols4)
+
+#chi square test
+chi2, p, dof, expected = chi2_contingency(df4)
+
+#Results
+
+print("Null hyp: A prisoner's adjustment to civilian life and residence after release are independent.")
+print("Alternative hypothesis: The two variables are dependent on each other.")
+print("P-value: ", p)
+print("Alpha: ", alpha)
+print("\nSince", p, " > ", alpha, ", we fail to reject the null hypothesis. There isn't enough evidence to prove that the two variables are dependent.")
+
+
+```
+
+## Question 5
+
+How do you use these statistic tools in data science processes?
+```{python}
+print("These tools are used in exploratory data analysis to get an understanding on the variables in the dataset. It is also used for modeling by providing a visual for all the numbers you're working with.")
+
+
+```

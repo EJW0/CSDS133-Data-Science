@@ -1,0 +1,187 @@
+---
+title: "Lab Excercise 2: Chocolate Sales"
+subtitle: "Emma Wang"
+date: "`r Sys.Date()`"
+format: pdf
+---
+
+# Data Cleaning in R
+
+You will use R to clean some data.
+Chocolates Sales
+
+## 1. Library
+
+1. Load the library `dplyr` (2 pts)
+
+```{r library}
+    library(dplyr)
+```
+
+
+## 2. Read in the data (3 pts)
+
+1. The .csv file Chocolate Sales dataset
+2. It is in the data folder of this folder.
+
+```{r readdata}
+    data <- read.csv('C:/Users/emma2/26sp-csds133-ejw/1-LabExcercises/data/Chocolate Sales.csv')
+
+```
+
+## 3. Do some preliminary data exploration (5 pts)
+
+1. With str and summary functions or with another exploring function (glimpse, etc).
+2. Below the code chunk answer with 2 interesting things you see from exploring this data.
+
+```{r explore}
+    summary(data)
+    head(data)
+```
+Something interesting that I found was how wide the range of boxes shipped is, from 1 to nearly 800. It doesn't seem to be an even spread, as ~160 boxes seem to be the average (skewed to the left). Another thing is that the entries seem to be loosely ordered by date (2022, 2023, then 2024), but within these years it appears to be random.
+## 4. Clean the data (8 pts)
+
+1. Clean the data by at least 2 different ways
+2. Describe the ways you cleaned it
+2. How do you think cleaning by 1 and 2 will help your future analysis (describe below your code chunk)
+
+```{r clean}
+    dataMod <- read.csv('C:/Users/emma2/26sp-csds133-ejw/1-LabExcercises/data/Chocolate Sales.csv')
+    #remove dollar sign
+    dataMod[, 5] <- gsub("\\$", "", dataMod[, 5])
+    #remove comma, also turn into a numeric (instead of a char)
+    dataMod[, 5] <- as.numeric(gsub(",", "", dataMod[, 5]))
+    
+    #turn into ints
+    dataMod <- cbind(ID = seq_len(nrow(dataMod)), dataMod)
+    
+    str(dataMod)
+```
+I cleaned the data by removing the dollar signs and commas from the "Amount" column and turning its elements from char to numeric, and I added a column that gives each entry an ID number. With the "Amount" column as an integer, it would allow me to do statistical analysis, such as finding the mean of the amt of money spent. With each element have an ID number, it can allow me to easily pick out specific elements. 
+
+## 5. Use the functions in dplyr (1) (8 pts)
+
+1. Such as filter(), select(), mutate(), etc to explore your data and identify something interesting in your the Chocolate Sales data frame. 
+2. Describe what you identified below the code chunk.
+
+```{r explore_dplyr}
+    filteredUSA <- filter(dataMod, Country == "USA")
+    filteredUK <- filter(dataMod, Country == "UK")
+    filteredIndia <- filter(dataMod, Country == "India")
+    filteredAustralia <- filter(dataMod, Country == "Australia")
+    filteredCanada <- filter(dataMod, Country == "Canada")
+    filteredNZ <- filter(dataMod, Country == "New Zealand")
+    #colUS <- filteredUS$Amount
+    mean(filteredUSA$Amount)
+    mean(filteredIndia$Amount)
+    mean(filteredUK$Amount)
+    mean(filteredAustralia$Amount)
+    mean(filteredCanada$Amount)
+    mean(filteredNZ$Amount)
+
+```
+Something interesting I found was that the average amount of sales for each country are pretty close to each other. The highest and lowest average sales only differ from each other by about $500
+## 6. Use the functions in dplyr (2) (8 pts)
+
+1. Such as filter(), select(), mutate(), etc to explore your data and identify something interesting in your the Chocolate Sales data frame. 
+2. Describe what you identified below the code chunk.
+
+```{r explore_dplyr2}
+    #Get IQR range
+    IQRrange <- IQR(filteredUSA$Boxes)
+
+    #First and third quartile
+    q1 <- as.numeric(quantile(filteredUSA$Boxes, 0.25))
+    q3 <- as.numeric(quantile(filteredUSA$Boxes, 0.75))
+
+    q1
+    q3
+
+    #Get lower,higher IQR
+    lowerIQR <- q1 - 1.5*IQRrange
+    higherIQR <- q3 + 1.5*IQRrange
+
+    #Search for elements below and above the lower/higher IQR
+        outliersUpper <- filter(filteredUSA, filteredUSA$Boxes >= higherIQR)
+
+        outliersUpper
+```
+Using the dplyr methods, I found the outliers of boxes shipped in the USA. According to my results, the outliers only consisted of Dark Bars and Caramel Stuffed Bars, and these were both sold by only Dotty Strutley and Dennison Crosswaite. 
+
+## 7. Use the functions in dplyr (3) (8 pts)
+
+1. Such as filter(), select(), mutate(), etc to explore your data and identify something interesting in your the Chocolate Sales data frame. 
+2. Describe what you identified below the code chunk.
+
+```{r explore_dplyr3}
+    names <- count(dataMod, dataMod$Sales, sort = TRUE)
+    names
+```
+I gathered the number of times a person showed up on the list. There are 25 unique sellers and Kelci Walkden had the most appearances, implying that Kelci spent the most days selling cookies. 
+
+## 8. Use the functions in dplyr (4) (8 pts)
+
+1. Such as filter(), select(), mutate(), etc to explore your data and identify something interesting in your the Chocolate Sales data frame. 
+2. Describe what you identified below the code chunk.
+
+```{r explore_dplyr4}
+    df <- data.frame(dataMod$Sales.Person, dataMod$Boxes.Shipped)
+
+    dfSorted = df %>% 
+    group_by(dataMod.Sales.Person) %>% 
+    summarise_all(sum) %>%
+    arrange(desc(dataMod.Boxes.Shipped))  
+
+    dfSorted
+```
+I made an ordered list of people with the most boxes shipped (in contrast to the list of people who spent the most days selling chocolate). While Kelci spent the most days selling chocolate, she only places #4 in terms of boxes sold. Karlen McMaffrey shipped the most boxes, but only places #9 in terms of days spent selling chocolate, implying that on the days she does go out selling chocolate, she sells many boxes at a time.
+
+## 9. Make a plot of your choosing (1) (12 pts)
+
+1. Describe the plot and why you chose to make it.
+
+```{r plot1}
+    plot(main="Boxes shipped vs Amount of $ Gained", x=dataMod$Boxes.Shipped, y=dataMod$Amount, xlab="Boxes Shipped", ylab="Amount $")
+```
+This plot is a scatterplot of Boxes Shipped and Amount received from the purchase. I chose to make it to see if there was an association between those two variables, like the less boxes you ship, the less revenue you make. However, there doesn't appear to be a correlation between the two. I think this could be because there are other factors affecting the revenue you generate that is not linked to the number of boxes you ship. It could be the place you're shipping to, where farther countries lead to more revenue being generated(?), or one type of chocolate is more expensive than the other.
+
+## 10. Make a plot of your choosing (2) (12 pts)
+
+1. Describe the plot and why you chose to make it.
+
+```{r plot2}
+    barplot(main="Total Boxes Shipped per Person", dfSorted$dataMod.Boxes.Shipped, names.arg=dfSorted$dataMod.Sales.Person)
+```
+This plot is a bar graph that shows the total amount of boxes shipped per person. I made it because I wanted to better visualize the differences in # shipped per person, and it's hard visualizing it when you only have a list of numbers. Also I'm not sure how to fix some of the names not showing, nor why the bars aren't scaled with the graph axis. 
+
+## 11. Make a plot of your choosing (3) (12 pts)
+
+1. Describe the plot and why you chose to make it.
+
+```{r plot3}
+    amtChocolates <- data.frame(dataMod$Product, dataMod$Boxes.Shipped)
+
+    amtChocolatesSorted = amtChocolates %>% 
+    group_by(dataMod.Product) %>% 
+    summarise_all(sum) %>%
+    arrange(desc(dataMod.Boxes.Shipped))  
+
+    pie(x=amtChocolatesSorted$dataMod.Boxes.Shipped, labels=amtChocolatesSorted$dataMod.Product)
+
+```
+The plot is a pie chart that shows the amount of boxes sold per chocolate brand. I made it because I wanted to see if one chocolate brand was sold more/less than the others. From the pie chart, it appears that each product had an equal amount of chocolates shipped. 
+
+## 12. How do R and Python index differently? (3 pts)
+R's indexing starts at 1, while Python's starts at 0.
+
+## 13. What does the function c() in R and the function concatenate() do? (3 pts)
+The c() function combines values into a single vector. I couldn't find a function called "concatenate()" in R?
+
+## 14. What is the most important thing you should consider when starting a data analysis project for someone? (5 pts)
+You should consider what exactly it is you're investigating, what question you want answered and how you can use the provided data to find the answer.
+
+## 15. What is the difference between discrete and continuous data? (3 pts)
+Discrete data consists of data that can't be subdivided, such as people or objects that only exist in a whole state. Continuous data can exist in a spectrum of values, such as height and temperature. The values for temperature for example aren't limited to only whole integer values, they can exist as decimals, and there can always exist a value between two data points.
+
+
+

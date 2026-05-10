@@ -1,0 +1,643 @@
+---
+title: "Global Patterns of Social Media Addiction and Student Well-Being"
+subtitle: "Emma Wang, Christina Ouyang"
+editor: visual
+format:
+    pdf: default
+    html: default
+bibliography: references.bib
+---
+
+```{python setup}
+#| echo: false
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Load data
+hof = pd.read_csv("/home/snsc/code files/26sp-csds133-ejw/5-FinalProject/6-dimensions-for-website-2015-08-16.csv")
+socmed = pd.read_csv("/home/snsc/code files/26sp-csds133-ejw/5-FinalProject/Students Social Media Addiction.csv")
+
+# Print all rows
+pd.set_option('display.max_rows', None)
+```
+
+```{python}
+#| echo: false
+# --------- Clean the data
+#Create a set of the countries (for both dataframes)
+countries1 = set(hof["Country"].dropna().str.strip())
+countries2 = set(socmed["Country"].dropna().str.strip())
+
+# List of countries only in either dataframe
+only_in_hof = countries1 - countries2
+only_in_socmed = countries2 - countries1
+
+#print("Only in hof:", only_in_hof)
+#print("Only in socmed: ", only_in_socmed)
+
+# How many countries are only in hof (how many are dropped)
+#print("Only in hof: ", len(only_in_hof))
+
+# Remove countries from hof with < 15 socmed responses:
+# Get counts of data points per Country
+dfCounts = socmed["Country"].value_counts()
+# Index of valid Countries (has > 15 data points)   
+validCountries = dfCounts[dfCounts > 15].index
+# Filter df so that only rows with a Country in validCountries is included
+socmed = socmed[socmed["Country"].isin(validCountries)]
+
+# Remove countries from hof so that it only contains countries found in socmed
+hof = hof[hof["Country"].isin(socmed["Country"])]
+
+# Drop irrelevant columns
+hof = hof.drop(columns = ["ctr", "pdi", "mas", "uai", "ltowvs"])
+
+# Make new dataframe of relevant columns from socmed
+socmed_clean = socmed.drop(columns = ["Age", "Gender", "Academic_Level", "Avg_Daily_Usage_Hours", "Most_Used_Platform", "Affects_Academic_Performance", "Relationship_Status"])
+
+# The remaining countries don't have any null values in idv and ivr
+
+```
+
+```{python correlation_analysis}
+#| echo: false
+#----------- Compute Pearson r correlation values for sleep vs mental/social health
+
+# Compute correlation (r) values, per country
+corr_sleep_mental = socmed_clean.groupby("Country")[["Sleep_Hours_Per_Night", "Mental_Health_Score"]].corr().iloc[0::2, -1]
+corr_sleep_social = socmed_clean.groupby("Country")[["Sleep_Hours_Per_Night", "Conflicts_Over_Social_Media"]].corr().iloc[0::2, -1]
+corr_addiction_mental = socmed_clean.groupby("Country")[["Addicted_Score", "Mental_Health_Score"]].corr().iloc[0::2, -1]
+corr_addiction_social = socmed_clean.groupby("Country")[["Addicted_Score", "Conflicts_Over_Social_Media"]].corr().iloc[0::2, -1]
+
+# Get Country from groupby Object
+corr_sleep_mental_countries = corr_sleep_mental.index.get_level_values(0).tolist()
+corr_sleep_social_countries = corr_sleep_social.index.get_level_values(0).tolist()
+corr_addiction_mental_countries = corr_addiction_mental.index.get_level_values(0).tolist()
+corr_addiction_social_countries = corr_addiction_social.index.get_level_values(0).tolist()
+
+# Get values from groupby Object
+corr_sleep_mental_values = corr_sleep_mental.values.tolist()
+corr_sleep_social_values = corr_sleep_social.values.tolist()
+corr_addiction_mental_values = corr_addiction_mental.values.tolist()
+corr_addiction_social_values = corr_addiction_social.values.tolist()
+
+# Turn into a dataframe
+data1 = {"Country": corr_sleep_mental_countries, "Correlation": corr_sleep_mental_values}
+data2 = {"Country": corr_sleep_social_countries, "Correlation": corr_sleep_social_values}
+data3 = {"Country": corr_addiction_mental_countries, "Correlation": corr_addiction_mental_values}
+data4 = {"Country": corr_addiction_social_countries, "Correlation": corr_addiction_social_values}
+df_sleep_mental = pd.DataFrame(data1)
+df_sleep_social = pd.DataFrame(data2)
+df_addiction_mental = pd.DataFrame(data3)
+df_addiction_social = pd.DataFrame(data4)
+
+# Merge dataframes into one (df_all)
+df_sleep = pd.merge(df_sleep_mental, df_sleep_social, on="Country", how="left")
+df_addiction = pd.merge(df_addiction_mental, df_addiction_social, on="Country", how="left")
+df_socmed = pd.merge(df_sleep, df_addiction, on="Country", how="left")
+df_all = pd.merge(df_socmed, hof, on="Country", how="left")
+
+# Rename cols
+df_all = df_all.rename(columns={"Correlation_x_x": "Correlation_Sleep_Mental_Health", "Correlation_y_x": "Correlation_Sleep_Conflicts", "Correlation_x_y": "Correlation_Addiction_Mental_Health", "Correlation_y_y": "Correlation_Addiction_Conflicts"})
+```
+
+```{python plot_setup}
+#| echo: false
+#------------ Plot setup
+y = np.arange(len(df_all))  # Countries
+h = 0.8  # bar thickness
+palette = sns.color_palette("coolwarm", len(df_all))
+palette2 = sns.color_palette("crest", len(df_all))
+
+#df with shared countries (so there's no NA)
+df_shared = df_all.dropna()
+```
+
+# Abstract
+
+In a world where social media is becoming increasingly popular among youths and young adults, we find it important to observe for any concerning trends associated with high social media usage. Using a dataset from Kaggle, “Social Media Addiction vs Relationships”, this study investigates whether there is an association between the level of social media addiction and one’s mental and social well-being across countries globally and whether these effects are mediated by sleep and moderated by cultural values. To answer this, we first calculated Pearson r correlation values between a variable that quantifies a student’s level of addiction to social media and variables that measure a student’s wellbeing and compare them across countries. Since sleep is a potential confounding variable, we calculated the correlations between the number of hours a student typically sleeps each night and the same well-being variables, observing any patterns that might indicate the extent to which sleep influences the relationships observed. Results confirm a strong negative correlation between social media addiction and mental health for most countries, and a strong positive correlation between addiction and number of relationship conflicts over social media. Sleep is strongly correlated with high ratings of mental health, and has a weaker correlation on the number of conflicts than addiction. As such, we concluded that sleep is a confounding variable in the addiction-mental health relationship but not much of a confounder for the addiction-conflicts relationship. To examine how culture may moderate the relationship between social media addiction and mental and social well-being, we explored Hofstede’s 6 Dimensions of Culture, focusing on Indulgence / Restraint (IVR) and Individualism / Collectivism (IDV) as dimensions relevant to our study. Both IDV and IVR showed weak and highly variable moderating effects across countries. While slight directional trends were observed in some relationships, with the high scatter and limited sample sizes, we hesitate to come to any definite conclusions about culture as a moderator for these relationships.
+
+# Introduction
+
+In the digital age, social media has become a central part of life as a form of communication, entertainment, and social engagement. These platforms, such as Instagram, TikTok, and X (formerly Twitter), allow users to maintain social connections across large geographic distances and share aspects of their lives with others in real time. While these technologies have created new opportunities for social engagement, researchers have increasingly raised concerns about the psychological and social consequences of excessive social media use.
+
+There has been much research done on the effects of excessive social media use, suggesting an association with negative mental health outcomes. Studies have found that heavy social media use often correlates with depressive symptoms and generally poor well-being, though “the degree of \[social media addiction\] varies from person to person due to variables such as age, geography, and self-esteem” (@prajapati2024review). These findings have led to growing concerns about the impact of social media addiction, especially among high school and college-aged individuals, as research suggests that the negative associations between screen time and psychological well-being are especially strong during adolescence (@twenge2018associations).
+
+Attitudes and habits regarding the usage and effects of social media may differ across countries, as different cultures hold different values regarding topics such as leisure time and community-building. Hofstede’s Cultural Dimensions Theory is one of the frameworks used to quantify these values. Established in the 1980s by Dutch social psychologist Geert Hofstede, a country’s culture can be composed of six key dimensions, including Power Distance Index, Individualism vs Collectivism, Long/short-term Orientation, and Indulgence vs Restraint, to name a few. These dimensions can influence a culture’s behavior, communication, and management across nations (@hofstede2015dimension).
+
+In this project, we focused on the dimensions Indulgence vs Restraint (IVR) and Individualism vs Collectivism (IDV). A country with a high IVR rating refers to a culture that allows for free gratification of basic human drives relating to enjoying life, while such things are more regulated through strict social norms in more restrictive countries. High IDV refers to a value of personal autonomy and loosely knit social frameworks, in contrast to a society with priority over community and social harmony. With our topic having focus on social media usage—a highly indulgent medium that may be regulated in certain countries—and one’s relationship with others surrounding the usage of social media— which may result in more conflicts depending on a society’s value of relationships—we deduced that these were the most relevant dimensions for our topic. When considering sleep as a confounder (the average number of hours a student sleeps per night), this variable is relevant as social media use has been shown to disrupt sleep among young adults (@levenson2017social), and can be considered linked to IVR, as sleeping in can be considered an indulgent activity.
+
+Despite the expanding literature on the topic of social media and its effects, several gaps in knowledge remain. Though there have been extensive studies on its effects, there have been fewer studies on how cultural differences and societal norms may influence how people approach social media platforms in countries globally. We hope that by understanding this relationship between social media usage, health, and culture, we can provide some insight on how this problem affects countries to different extents.
+
+The goal of this project is to explore the relationship between social media addiction and two types of health across multiple countries: Mental Health and “Social Health” (quantified as how many times one has gotten into conflicts over their usage of social media). In addition, we will use the Hofstede’s Cultural Dimensions dataset to gain further insight on why the strength of these relationships varies across countries. We also consider sleep as a potential confounding variable, and analyze its relationship with the health outcomes alongside addiction. Our specific research questions are:
+
+- Is social media addiction linked to worse mental health and more relationship conflict across countries?
+
+- Does sleep mediate these relationships?
+
+- Do cultural values (IDV and IVR) moderate the strength of these relationships across countries?
+
+To investigate these questions, our project utilizes a publicly available dataset from Kaggle, titled “Social Media Addiction vs Relationships.” The dataset contains survey responses from 705 students across multiple countries. Addiction scores are based on the Bergen Social Media Addiction Scale (BSMAS), a self-report questionnaire that measures compulsive social media use (@andreassen2012facebook). The inclusion of each respondents’ country of residence allows for cross-country comparisons. The dataset is well-structured and usable, with the only cleaning that we had to do involving excluding countries with fewer than 15 respondents. 
+
+We also utilize another publicly available dataset, “Dimension data matrix”, retrieved from [geerthofstede.com](http://geerthofstede.com). This dataset contains 112 rows, containing dimension ratings for each country listed.
+
+To answer our research questions, we computed Pearson correlation coefficients between addiction scores and health outcomes across countries. To evaluate sleep as a potential confounder, we similarly computed correlations between sleep hours and the same health outcomes, comparing the strength of sleep’s relationship to that of addiction to determine the extent to which sleep may explain the observed effects. To examine culture moderation, we compared countries correlation values against their IDV and IVR scores from the Hofstede dataset using barplots and scatterplots with regression lines, observing for any patterns in how the level of individualism/collectivism and indulgence/restraint may influence the strength of the addiction-mental health and addiction-conflicts relationship across countries. 
+
+Social media addiction showed a strong negative correlation with mental health and a strong positive correlation with relationship conflicts across most countries, confirming a corss-cultural direct effect. Sleep was found to be a meaningful confounder in the addiction-mental health relationship, as sleep hours were strongly correlated with mental health scores. However, sleep played a weaker role in the addiction-conflicts relationship, suggesting addiction more directly affects social conflicts. Cultural dimensions IDV and IVR showed weak and highly variable moderating effects across countries.
+
+# Methods
+
+![General workflow of project.](images/Caution%20on%20the%20Use%20of%20Social%20Media%20by%20Slidesgo.png){fig-align="center" width="404"}
+
+**Overview**
+
+This study investigates the correlation between social media addiction and two indicators of well-being (mental health and number of conflicts) across countries and whether sleep acts as a confounding variable and whether cultural dimensions (IDV and IVR) moderate the relationships. Figure 1 describes the overall analytical workflow and the subsections describe each component in detail. 
+
+**1. Datasets**
+
+**1.1 Social Media Addiction vs. Relationships**
+
+The primary dataset, “Social Media Addiction vs. Relationship, was obtained from Kaggle. The dataset is a comma-separated values (.csv) file allowing for easy manipulation using python and its libraries, NumPy and Pandas, as well as Pyplot (from Matplotlib) and Seaborn for visualizations. The dataset contains 705 rows with each row corresponding to a student respondent and 13 columns.
+
+ Five of these columns were used for our analysis: 
+
+- Country - Respondent's country of residence
+- Addicted_Score - Self-reported levels of social media addiction on a scale of 1 (low) to 10 (high), based on the Bergen Social Media Addiction Scale.
+- Sleep_Hours_Per_Night - Self-reported average number of hours a respondent spends sleeping per night
+- Conflicts_Over_Social_Media - The number of relationship conflicts due to social media
+- Mental_Health_Score - Self-reported rating of respondent’s mental health on a scale of 1 (poor) to 10 (excellent)
+
+Respondents come from 110 different countries with country-level sample sizes ranging from 1 to 53 before filtering. 
+
+**1.2 Hofstede Cultural Dimensions**
+
+ The secondary dataset, Dimension data matrix was obtained from [geerthofstede.com](http://geerthofstede.com) (@hofstede2015dimension) . It contains 112 rows, containing dimension ratings for each country listed. The columns we focused on were:
+
+- Country - The full proper name of the country
+
+- idv - The Individualism vs Collectivism dimension, with 0 (more collectivist) and 100 (more individualistic). High-IDV societies favor personal autonomy while low-IDV societies prioritize community harmony.
+
+- ivr - The Indulgence vs Restraint dimension, with 0 (more restrictive) and 100 (more indulgent). High-IVR societies promote free gratification of basic human drives while low-IVR societies regulate these behaviors through social norms.
+
+These two dimensions were selected because social media is considered an indulgent leisure activity that may be culturally regulated and social conflicts due to social media use may be shaped by a culture’s emphasis on interpersonal relationships and community. Note that the four countries (Sri Lanka, the UK, the Maldives, and Nepal) appear in the social media dataset but not in the Hofstede dataset. So, these countries are excluded from the cultural moderation analysis.
+
+**2. Preprocessing**
+
+**2.1 Missing Value Handling**
+
+Prior to analysis, several steps were performed to more efficiently handle the data. First, the Social Media Addiction vs Relationships dataset was inspected for missing or invalid values (such as NaN) using Panda’s isnull().sum() method. No NaN values were found so no rows were removed. If any missing values were found, any rows containing invalid values would have been removed.
+
+**2.2 Variable Selection**
+
+Of the 13 original columns in the social media dataset, 7 were dropped as they were not related to the research question. The remaining 5 variables are described in detail in Section 1.1.
+
+**2.3 Data Type Enforcement**
+
+Of the remaining columns, each was checked for an appropriate data type. For example, the Country column should be of type “categorical”, and the Conflicts_Over_Social_Media column should be of type “Integer”.
+
+**2.4 Country-Level Filtering**
+
+Finally, the data was grouped by Country using Panda’s groupby() method in order to compute statistics within each country. Countries with fewer than 15 respondents were excluded from the analysis. This was done to ensure a more accurate statistical analysis with sufficiently large sample sizes. Doing light research online led to the conclusion that the minimum recommended data points for Pearson correlations ranges from 10 to 30 points; having the cutoff be at 15 allowed for more accurate results, while ensuring a sizable amount of countries were able to be included in our analysis. Of the total 110 countries in the original social media dataset, 89 countries had fewer than 15 respondents and were dropped, leaving 21 countries for analysis. For the remaining countries, the highest sample size for any country was 53 respondents and the lowest was 16. It is important to note that all the countries have variable sample sizes.
+
+**2.5 Country Name Harmonization**
+
+Because the Hofstede and social media datasets use different naming conventions (e.g., different spellings and capitalization were standardized before merging the datasets. 
+
+**3. Analytical Methods**
+
+**3.1 Pearson Correlation**
+
+To quantify the linear relationship between the pairs of variables for each country, we evaluated them with the Pearson correlation coefficient, r :
+
+1.  Social media addiction vs. Mental Health
+
+2.  Social media addiction vs. Social Health
+
+3.  Sleep vs Mental Health
+
+4.  Sleep vs Social Health
+
+The coefficient measures the strength and direction of a linear relationship between two variables, allowing us to put a number on the strength of their correlation. This calculation was done using the corr() method from Pandas. The resulting value r will range from -1.0 to 1.0, where values close to 1.0 indicate a strong positive relationship, values close to −1.0 indicate a strong negative relationship, and values near 0 indicate little or no linear relationship. So for example, if a country has a correlation coefficient of -7.0 for Addiction vs Mental Health, a high level of addiction to social media is moderately correlated to poor mental health.
+
+**3.2 Cross-Country Visualizations**
+
+To visualize cross-country patterns, the calculations were done by grouping each country using groupby(). The resulting values were displayed on a horizontal bar plot. In this visualization, countries appear on the y-axis and the strength of their corresponding correlation values appear on the y-axis, ranging from -1.0 to 1.0. This allows patterns in the strength of relationships across countries to be compared visually.
+
+This process produced 4 graphs. Afterwards, 2 more bar graphs were produced for each of these 4, showing each country’s IVR and IDV ratings in the same ranking as their respective graphs. This was done in order to provide a visualization of how there may be a pattern associated with a country’s IVR and/or IDV and the strength of correlation between a set of variables. When placing these graphs side by side, we can easily look up a country’s Hofstede value for quick referencing.
+
+Similarly, another way we used to visualize any patterns between a country’s IVR/IDV and their correlation values is through a scatterplot. Each dot on these scatterplots represents a country’s correlation value for a set of variables, with the x-axis being that country’s IVR or IDV rating, and the y-axis corresponding to that country’s correlation value. These graphs also include a red line of best fit. This can help in identifying if an increase in IVR/IDR reveals any patterns relating to strength in correlation.
+
+When creating those scatterplots using the Hofstede dataset, we had to do some cleaning to make it usable. Countries that only appeared in the Hofstede data and not in the Social Media dataset were removed. The dataset also included countries with many missing values in their dimensions, however when dropping the countries first, we didn’t end up with countries with missing values.
+
+Another thing to note is that the Hofstede dataset also contains countries that aren’t in the Social Media dataset, causing some countries on the bar graph to not have any bars, and dots to be missing from the barplots. The countries that the Hofstede dataset doesn’t have are Sri Lanka, the UK, the Maldives, and Nepal.
+
+Similarly, another way we used to visualize any patterns between a country’s IVR/IDV and their correlation values is through a scatterplot. Each dot on these scatterplots represents a country’s correlation value for a set of variables, with the x-axis being that country’s IVR or IDV rating, and the y-axis corresponding to that country’s correlation value. These graphs also include a red line of best fit. This can help in identifying if an increase in IVR/IDR is reveals any patterns relating to strength in correlation.
+
+### Correlation Between Variables with IVR/IDV Values for Comparison
+
+```{python}
+#| echo: false
+#| fig-pos: H
+#| label: fig-correlations-hof
+#| fig-cap: "Relationships between each set of variables, with accompanying IVR and IDV values to the right. Countries are ranked in the same order as their respective correlation bar plots to allow for quick comparisons for specific countries."
+#| fig-subcap: ["Addiction vs Mental Health", "Country IVR values lined up to (a)", "Country IDV values lined up to (a)", "Addiction vs Conflicts", "Country IVR values lined up to (d)", "Country IDV values lined up to (d)", "Sleep vs Mental Health", "Country IVR values lined up to (g)", "Country IDV values lined up to (g)","Sleep vs Conflicts", "Country IVR values lined up to (j)", "Country IDV values lined up to (j)",]
+#| layout-ncol: 3
+
+y2 = np.arange(len(df_shared))
+#---------Addiction vs Mental Health
+df_all = df_all.sort_values("Correlation_Addiction_Mental_Health")
+fig3, ax3 = plt.subplots()
+
+ax3.set_yticks(y)
+ax3.set_yticklabels(df_all["Country"])
+ax3.barh(y, df_all["Correlation_Addiction_Mental_Health"], height=h, color=palette)
+ax3.set_title("Correlation between Addiction and Mental Health by Country")
+ax3.set_xlabel("Correlation")
+ax3.set_xlim(-1,1)
+ax3.grid(axis = "x", alpha = 0.5)
+
+# IVR by Country (lined up to Addiction vs Mental Health)
+df_shared = df_shared.sort_values("Correlation_Addiction_Mental_Health")
+fig9, ax9 = plt.subplots()
+
+ax9.set_yticks(y2)
+ax9.set_yticklabels(df_shared["Country"])
+ax9.barh(y2, df_shared["ivr"], height=h, color=palette2)
+ax9.set_title("IVR by Country")
+ax9.set_xlabel("Indulgence / Restraint")
+ax9.grid(axis="x", alpha=0.5)
+
+# IDV by Country (lined up to Addiction vs Mental Health)
+df_shared = df_shared.sort_values("Correlation_Addiction_Mental_Health")
+fig10, ax10 = plt.subplots()
+
+ax10.set_yticks(y2)
+ax10.set_yticklabels(df_shared["Country"])
+ax10.barh(y2, df_shared["idv"], height=h, color=palette2)
+ax10.set_title("IDV by Country")
+ax10.set_xlabel("Individualism / Collectivism")
+ax10.grid(axis="x", alpha=0.5)
+
+#---------Addiction vs Conflicts
+df_all = df_all.sort_values("Correlation_Addiction_Conflicts")
+fig4, ax4 = plt.subplots()
+
+ax4.set_yticks(y)
+ax4.set_yticklabels(df_all["Country"])
+ax4.barh(y, df_all["Correlation_Addiction_Conflicts"], height=h, color=palette)
+ax4.set_title("Correlation between Addiction and Conflicts Over Social Media by Country")
+ax4.set_xlabel("Correlation")
+ax4.set_xlim(-1,1)
+ax4.grid(axis = "x", alpha = 0.5)
+
+# IVR by Country (lined up to addiction vs conflicts)
+df_shared = df_shared.sort_values("Correlation_Addiction_Conflicts")
+fig13, ax13 = plt.subplots()
+
+ax13.set_yticks(y2)
+ax13.set_yticklabels(df_shared["Country"])
+ax13.barh(y2, df_shared["ivr"], height=h, color=palette2)
+ax13.set_title("IVR by Country")
+ax13.set_xlabel("Indulgence / Restraint")
+ax13.grid(axis="x", alpha=0.5)
+
+# IDV by Country (lined up to addiction vs conflicts)
+df_shared = df_shared.sort_values("Correlation_Addiction_Conflicts")
+fig12, ax12 = plt.subplots()
+
+ax12.set_yticks(y2)
+ax12.set_yticklabels(df_shared["Country"])
+ax12.barh(y2, df_shared["idv"], height=h, color=palette2)
+ax12.set_title("IDV by Country")
+ax12.set_xlabel("Individualism / Collectivism")
+ax12.grid(axis="x", alpha=0.5)
+
+#---------Sleep vs Mental Health
+df_all = df_all.sort_values("Correlation_Sleep_Mental_Health")
+fig1, ax1 = plt.subplots()
+
+ax1.set_yticks(y)
+ax1.set_yticklabels(df_all["Country"])
+ax1.barh(y, df_all["Correlation_Sleep_Mental_Health"], height=h, color=palette)
+ax1.set_title("Correlation between Sleep and Mental Health by Country")
+ax1.set_xlabel("Correlation")
+ax1.set_xlim(-1, 1)
+ax1.grid(axis = "x", alpha = 0.5)
+
+# IVR by Country (lined up to sleep vs Mental health)
+df_shared = df_shared.sort_values("Correlation_Sleep_Mental_Health")
+fig6, ax6 = plt.subplots()
+
+ax6.set_yticks(y2)
+ax6.set_yticklabels(df_shared["Country"])
+ax6.barh(y2, df_shared["ivr"], height=h, color=palette2)
+ax6.set_title("IVR by Country")
+ax6.set_xlabel("Indulgence / Restraint")
+ax6.grid(axis="x", alpha=0.5)
+
+# IDV by Country (lined up to sleep vs Mental health)
+df_shared = df_shared.sort_values("Correlation_Sleep_Mental_Health")
+fig7, ax7 = plt.subplots()
+
+ax7.set_yticks(y2)
+ax7.set_yticklabels(df_shared["Country"])
+ax7.barh(y2, df_shared["idv"], height=h, color=palette2)
+ax7.set_title("IDV by Country")
+ax7.set_xlabel("Individuality / Collectivism")
+ax7.grid(axis="x", alpha=0.5)
+
+#---------Sleep vs Conflicts
+df_all = df_all.sort_values("Correlation_Sleep_Conflicts")
+fig2, ax2 = plt.subplots()
+
+ax2.set_yticks(y)
+ax2.set_yticklabels(df_all["Country"])
+ax2.barh(y, df_all["Correlation_Sleep_Conflicts"], height=h, color=palette)
+ax2.set_title("Correlation between Sleep and Conflicts Over Social Media by Country")
+ax2.set_xlabel("Correlation")
+ax2.set_xlim(-1,1)
+ax2.grid(axis = "x", alpha = 0.5)
+
+# IVR by Country (lined up to sleep vs Conflicts)
+df_shared = df_shared.sort_values("Correlation_Sleep_Conflicts")
+fig8, ax8 = plt.subplots()
+
+ax8.set_yticks(y2)
+ax8.set_yticklabels(df_shared["Country"])
+ax8.barh(y2, df_shared["ivr"], height=h, color=palette2)
+ax8.set_title("IVR by Country")
+ax8.set_xlabel("Indulgence / Restraint")
+ax8.grid(axis="x", alpha=0.5)
+
+# IDV by Country (lined up to sleep vs Conflicts)
+df_shared = df_shared.sort_values("Correlation_Sleep_Conflicts")
+fig5, ax5 = plt.subplots()
+
+ax5.set_yticks(y2)
+ax5.set_yticklabels(df_shared["Country"])
+ax5.barh(y2, df_shared["idv"], height=h, color=palette2)
+ax5.set_title("IDV by Country")
+ax5.set_xlabel("Individualism / Collectivism")
+ax5.grid(axis="x", alpha=0.5)
+
+```
+
+# Results
+
+In the bar graph “Correlation between Addiction and Mental Health by Country”, a large majority of countries have strong, negative correlation values, with Japan being just above r = 0.50, Pakistan being under r = 0.25, and Bangladesh being the only one with a positive value of almost r = 0.25. In “Correlation between Addiction and Conflicts Over Social Media by Country”, a large majority of countries have strong, positive correlations, with Canada and Switzerland having a correlation below r = 0.50, and Denmark being the only one to have a negative correlation, at around r = -0.25. In “Correlation between Sleep and Mental Health by Country”, the majority of countries exhibit strong, positive correlations, but are not as strong when comparing Addiction to Mental Health. USA and Canada have correlations below r = 0.50, and Bangladesh, Mexico, and Pakistan are the only ones with a negative correlation. Their correlations don’t exceed r = -0.50. In “Correlation between Sleep and Conflicts Over Social Media by Country”, most of the countries have a negative correlation and a moderately strong correlation around r = -0.50. Denmark, Mexico, Canada, and Switzerland are the only ones to have positive correlations.
+
+### Correlation Analysis by Country
+
+```{python correlations}
+#| echo: false
+#| fig-pos: H
+#| label: fig-correlations
+#| fig-cap: "Relationships between social media addiction, sleep, mental health, and conflict across countries. Each bar represents a Country's correlation value, starting in the middle from 0 and branching out either to the left or right depending on if their correlation value is negative or positive."
+#| fig-subcap: ["Addiction vs Mental Health", 
+#|              "Addiction vs Conflicts", 
+#|              "Sleep vs Mental Health", 
+#|              "Sleep vs Conflicts"]
+#| layout-ncol: 2
+
+# Addiction vs Mental Health
+df_all = df_all.sort_values("Correlation_Addiction_Mental_Health")
+fig3, ax3 = plt.subplots()
+
+ax3.set_yticks(y)
+ax3.set_yticklabels(df_all["Country"])
+ax3.barh(y, df_all["Correlation_Addiction_Mental_Health"], height=h, color=palette)
+ax3.set_title("Correlation between Addiction and Mental Health by Country")
+ax3.set_xlabel("Correlation")
+ax3.set_xlim(-1,1)
+ax3.grid(axis = "x", alpha = 0.5)
+
+# Addiction vs Conflicts
+df_all = df_all.sort_values("Correlation_Addiction_Conflicts")
+fig4, ax4 = plt.subplots()
+
+ax4.set_yticks(y)
+ax4.set_yticklabels(df_all["Country"])
+ax4.barh(y, df_all["Correlation_Addiction_Conflicts"], height=h, color=palette)
+ax4.set_title("Correlation between Addiction and Conflicts Over Social Media by Country")
+ax4.set_xlabel("Correlation")
+ax4.set_xlim(-1,1)
+ax4.grid(axis = "x", alpha = 0.5)
+
+# Sleep vs Mental health
+df_all = df_all.sort_values("Correlation_Sleep_Mental_Health")
+fig1, ax1 = plt.subplots()
+
+ax1.set_yticks(y)
+ax1.set_yticklabels(df_all["Country"])
+ax1.barh(y, df_all["Correlation_Sleep_Mental_Health"], height=h, color=palette)
+ax1.set_title("Correlation between Sleep and Mental Health by Country")
+ax1.set_xlabel("Correlation")
+ax1.set_xlim(-1, 1)
+ax1.grid(axis = "x", alpha = 0.5)
+
+# Sleep vs Conflicts
+df_all = df_all.sort_values("Correlation_Sleep_Conflicts")
+fig2, ax2 = plt.subplots()
+
+ax2.set_yticks(y)
+ax2.set_yticklabels(df_all["Country"])
+ax2.barh(y, df_all["Correlation_Sleep_Conflicts"], height=h, color=palette)
+ax2.set_title("Correlation between Sleep and Conflicts Over Social Media by Country")
+ax2.set_xlabel("Correlation")
+ax2.set_xlim(-1,1)
+ax2.grid(axis = "x", alpha = 0.5)
+```
+
+In the scatterplots of Correlations and Dimensions, many dots in “Correlation of Addiction & Mental Health with IVR” and “... Conflicts with IVR” gather near the -1.0 and 1.0 correlation values respectively, with outliers being sparse. In “Correlation of Sleep & Mental Health with IVR”, many dots are located in the top half of the graph. In “Correlation of Sleep & Conflicts with IVR”, the dots exhibit a weak upwards trend. In “Correlation of Addiction & Mental Health with IDV” and “... Conflicts with IDV”, many dots gather near the -1.0 and 1.0 correlation values respectively, with outliers being sparse. In “Correlation of Sleep & Mental Health with IDV”, most of the dots can be found in the upper half of the graph. In “Correlation of Sleep & Conflicts with IDV”, the dots are spread out and scattered very loosely around the line of best fit.
+
+### Correlation of variables with IDV
+
+```{python scatterplot_IDV}
+#| echo: false
+#| fig-pos: H
+#| label: fig-correlations-idv
+#| fig-subcap: ["Correlation of Addiction/Mental Health with IDV", 
+#|              "Correlation of Addiction/Conflicts with IDV", 
+#|              "Correlation of Sleep/Mental Health with IDV", 
+#|              "Correlation of Sleep/Conflicts with IDV"]
+#| layout-ncol: 2
+#| fig-cap: "Scatterplot comparing country correlation values with their IDV score. Each dot on the scatterplot is positioned based on their IDV score from a scale of 0 to 100 (x-axis), and their correlation values (y-axis)."
+
+# r add/mental, IDV
+x = df_shared["idv"].values
+y = df_shared["Correlation_Addiction_Mental_Health"].values
+
+m, b = np.polyfit(x, y, 1)
+plt.scatter(x,y)
+plt.plot(x, m*x + b, color = "red")
+
+# Labels and title
+plt.xlabel("Individualism vs Collectivism")
+plt.ylabel("r (Addiction Level vs Mental Health Score)")
+plt.title("Correlation of Addiction & Mental Health with IDV")
+plt.grid(alpha = 0.5)
+
+plt.show()
+
+# r add/conflicts, IDV
+x = df_shared["idv"].values
+y = df_shared["Correlation_Addiction_Conflicts"].values
+
+m, b = np.polyfit(x, y, 1)
+plt.scatter(x,y)
+plt.plot(x, m*x + b, color = "red")
+
+# Labels and title
+plt.xlabel("Individualism vs Collectivism")
+plt.ylabel("r (Addiction Level vs Conflicts Over Social Media)")
+plt.title("Correlation of Addiction & Conflicts with IDV")
+plt.grid(alpha = 0.5)
+
+plt.show()
+
+# r sleep/mental, IDV
+x = df_shared["idv"].values
+y = df_shared["Correlation_Sleep_Mental_Health"].values
+
+m, b = np.polyfit(x, y, 1)
+plt.scatter(x,y)
+plt.plot(x, m*x + b, color = "red")
+
+# Labels and title
+plt.xlabel("Individualism vs Collectivism")
+plt.ylabel("r (Hours of Sleep vs Mental Health Score)")
+plt.title("Correlation of Sleep & Mental Health with IDV")
+plt.grid(alpha = 0.5)
+
+plt.show()
+
+# r sleep/conflicts, IDV
+x = df_shared["idv"].values
+y = df_shared["Correlation_Sleep_Conflicts"].values
+
+m, b = np.polyfit(x, y, 1)
+plt.scatter(x,y)
+plt.plot(x, m*x + b, color = "red")
+
+# Labels and title
+plt.xlabel("Individualism vs Collectivism")
+plt.ylabel("r (Hours of Sleep vs Conflicts Over Social Media)")
+plt.title("Correlation of Sleep & Conflicts with IDV")
+plt.grid(alpha = 0.5)
+
+plt.show()
+```
+
+### Correlation of variables with IVR
+
+```{python}
+#| echo: false
+#| fig-pos: H
+#| label: fig-correlations-ivr
+#| fig-subcap: ["Correlation of Addiction/Mental Health with IVR", 
+#|              "Correlation of Addiction/Conflicts with IVR", 
+#|              "Correlation of Sleep/Mental Health with IVR", 
+#|              "Correlation of Sleep/Conflicts with IVR"]
+#| layout-ncol: 2
+#| fig-cap: "Scatterplot comparing country correlation values with their IVR score. Each dot on the scatterplot is positioned based on their IVR score from a scale of 0 to 100 (x-axis), and their correlation values (y-axis)."
+
+# r add/mental, IVR
+x = df_shared["ivr"].values
+y = df_shared["Correlation_Addiction_Mental_Health"].values
+
+m, b = np.polyfit(x, y, 1)
+
+plt.scatter(x,y)
+plt.plot(x, m*x + b, color = "red")
+
+# Labels and title
+plt.xlabel("Indulgence vs Restraint")
+plt.ylabel("r (Addiction Level vs Mental Health Score)")
+plt.title("Correlation of Addiction & Mental Health with IVR")
+plt.grid(alpha = 0.5)
+
+plt.show()
+
+# r add/conflicts, ivr
+x = df_shared["ivr"].values
+y = df_shared["Correlation_Addiction_Conflicts"].values
+
+m, b = np.polyfit(x, y, 1)
+
+plt.scatter(x,y)
+plt.plot(x, m*x + b, color = "red")
+
+# Labels and title
+plt.xlabel("Indulgence vs Restraint")
+plt.ylabel("r (Addiction Level vs Conflicts Over Social Media)")
+plt.title("Correlation of Addiction & Conflicts with IVR")
+plt.grid(alpha = 0.5)
+
+plt.show()
+
+# r sleep/mental, IVR
+x = df_shared["ivr"].values
+y = df_shared["Correlation_Sleep_Mental_Health"].values
+
+m, b = np.polyfit(x, y, 1)
+
+plt.scatter(x,y)
+plt.plot(x, m*x + b, color = "red")
+
+# Labels and title
+plt.xlabel("Indulgence vs Restraint")
+plt.ylabel("r (Hours of Sleep vs Mental Health Score)")
+plt.title("Correlation of Sleep & Mental Health with IVR")
+plt.grid(alpha = 0.5)
+
+plt.show()
+
+# r sleep/conflicts, IVR
+x = df_shared["ivr"].values
+y = df_shared["Correlation_Sleep_Conflicts"].values
+
+m, b = np.polyfit(x, y, 1)
+
+plt.scatter(x,y)
+plt.plot(x, m*x + b, color = "red")
+
+# Labels and title
+plt.xlabel("Indulgence vs Restraint")
+plt.ylabel("r (Hours of Sleep vs Conflicts Over Social Media)")
+plt.title("Correlation of Sleep & Conflicts with IVR")
+plt.grid(alpha = 0.5)
+
+plt.show()
+
+
+```
+
+# Discussion
+
+When looking at the bar plot of Addiction vs Mental Health, we found that most countries exhibit a strong negative correlation, such as China, Poland, Turkey, and Switzerland, who have correlation values near -1.0. It’s been largely studied that being on social media for excessive amounts of time leads to a worsening mental health, so it’s unsurprising to see that relationship in so many countries. A notable outlier is Bangladesh being the only one with a positive correlation of about r = 0.25, implying that an increase in social media addiction is weakly correlated with an improvement of a Bangladeshi student’s Mental Health. Pakistan and Japan retain a negative correlation, however their correlation values are on the weaker side, being less than -0.6. Or, in these countries, high Addiction levels aren’t as correlated with a decline in Mental Health as it could be. This has the implication that other factors could be more of a contributing factor to a student’s Mental Health than just social media usage.
+
+One of the factors that could cause countries to deviate from this trend is the amount of sleep that one gets per night. When observing the bar plot of Sleep vs Mental Health, a lot of countries experience a strong positive correlation, as seen in China, Poland, and Russia for example. Notable exceptions include Bangladesh, Mexico, and Pakistan with negative correlations, and USA and France have correlation values less than 0.50. With most of the correlations now being positive, it appears that Sleep has an inverse effect on students’ Mental Health compared to Addiction levels. As in, higher hours of Sleep is strongly correlated with better Mental Health, and lower hours of Sleep would be strongly correlated with worse Mental Health. Sleep seems to correlate with a students’ Mental Health in addition to Addiction, and it lines up with our initial assumption that it’s likely a confounding variable. It’s worth noting however that when pairing Sleep with Mental Health, the correlation values it produced, while still strong for the most part, were weaker when compared to the correlation values produced by Addition. An interpretation of this observation could be that for most countries, a student’s Mental Health could be more influenced by high Addiction levels to social media than by how much Sleep they get.
+
+To look at a specific country using Hofstede’s Dimensions for more insight on possible relations or patterns, Bangladesh would be a good one to start with. Being an outlier when observing for both Addiction and Sleep vs Mental Health, Bangladesh also has an IVR and IDV of 20, making it a more collectivist country with a society that doesn’t encourage indulgent behavior too much. Based on this data, it appears that generally, a Bangladeshi student’s mental health have little to no correlation with their usage of social media or their sleep habits. As a country with low Indulgency, social media or sleep may not play a crucial role in one’s life, and other factors may be more influential to their mental health instead.
+
+China is a country that has similar dimension ratings as Bangladesh, having an IVR of 24 and an IDV of 20. Despite that, China is the complete opposite of Bangladesh, with Addiction and Sleep having very high correlations to one’s Mental Health. This could be because China doesn’t have the same factors that Bangladesh has, or there are different factors that are found in China that causes their mental health is more sensitive to sleep habits and social media usage.
+
+When looking at how Addiction is correlated with the number of conflicts a student has gotten into over their social media usage, there is a strong positive correlation for most countries. Notable outliers include Denmark, with a weak negative correlation of \~0.25, and Canada and Switzerland with positive correlations below 0.50. In general, it makes sense that one would get into more conflicts over social media the more addicted they are to it. When comparing against Sleep, in general, higher hours of Sleep is correlated with lower Conflicts, with Switzerland, Canada, Mexico, and Denmark being the only ones having positive correlations. However, the correlations produced by Sleep vs Conflicts is noticeably weaker across the board. This also makes sense, as how much one sleeps is rather unrelated to how much a student gets into conflicts with friends/family over social media. 
+
+Denmark is a country with an IVR of 70 and IDV of 74, making it an individualistic country with an indulgent society. Its correlation value for Addiction vs Conflicts is about -0.25, meaning in Denmark, a student’s addiction to social media is weakly correlated to the number of conflicts they get into over it. This could be because as an individualistic country, they may be less confrontational towards someone’s personal lifestyle.
+
+Conversely, the United States is also an individualist and indulgent country, with the highest IDV score of 91 and an IVR score of 68. Despite that, the correlation between an American student’s Addiction and Conflicts is near 1.0. This seems to hint towards a major factor present in the USA that is not present in Denmark, or vice versa. 
+
+The information provided by the scatterplots of correlation and IVR/IDV values is sparse. It’s difficult to pick out a trend of a country’s IVR/IDV and whether or not it affects the strength of correlation. Though there are definitely outliers, for most countries, an increase in IVR or IDV doesn’t seem to affect the strength of correlation between the variables. 
+
+# Conclusion
+
+For many countries around the world, there are strong correlations between a high usage of social media and a worsening mental health, also mediated by Sleep. High Addiction levels are also strongly correlated with high number of Conflicts a student has over their usage of social media, whereas Sleep has a weaker affect on this. The dimensions Indulgence/Restraint and Individualism/Collectivist from Hofstede’s Cultural Dimensions dataset was most effectively used to provide further insight on an individual country’s relation with indulgent behaviors and its effects on mental and social health. A prominent limitation in our study involved a small sample size due to the removal of rows from countries with less than 15 student respondents. Had there been a larger dataset to work with, our results could be more accurate and conclusive, and more countries could be included. Additionally, there are many factors that could influence a student’s mental health that we don’t have data on, but should be considered.
+
+# Roles
+
+Both of us worked on cleaning the datasets, sharing code so that we were working with the same cleaned data. Christina Ouyang mainly worked on data exploration, while Emma Wang mainly worked on the correlation modeling and analysis. Afterwards, we both came together to analyze and interpret the data
+
+## References
